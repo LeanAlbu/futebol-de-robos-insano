@@ -1,0 +1,363 @@
+# Projeto: time de futebol de robôs VSSS autônomo
+
+Trabalho final da disciplina de Visão Computacional (Ciência da Computação, UFT). A equipe está construindo robôs da categoria IEEE Very Small Size Soccer (VSSS) que jogam sozinhos. Toda a decisão acontece no computador: a câmera filma o campo de cima, o PC acha a bola e os robôs, decide a jogada e manda a velocidade de cada roda por rádio, dezenas de vezes por segundo.
+
+Este arquivo é a fonte de contexto do projeto. Leia inteiro antes de qualquer tarefa e siga a seção "Como trabalhar".
+
+---
+
+## 1. Estado atual (novembro de 2026)
+
+**Mecânica:** chassi impresso em 3D (revisão 2, 72 × 72 × 58 mm), rodas impressas com o-ring como pneu e chave liga/desliga montadas. Tampa e eletrônica ainda em montagem.
+
+**Eletrônica:** peças definidas (ver seção 2), montagem em andamento. Firmware: nada.
+
+**Software autônomo: nada.** Existe só um simulador em pygame, controlado pelo teclado:
+
+| Arquivo | O que faz | Problemas conhecidos |
+|---|---|---|
+| `config.py` | Tela 900 × 600 px e cores | Tudo em pixel, precisa ir para cm |
+| `campo.py` | Desenha campo, áreas e gols | Medidas não são as oficiais |
+| `bola.py` | Bola com atrito 0,985/frame e quique 0,8 | Quica na boca do gol (`margem = 40 + raio` nas 4 paredes), então gol é impossível |
+| `robo.py` | Robô circular com ângulo + velocidade, setas/WASD | Modelo "girar + andar", precisa receber velocidade de cada roda (vE, vD). Robô real é quadrado |
+| `colisoes.py` | Robô empurra a bola; espaço chuta com força 14 | **O robô real não tem chutador.** Remover o chute. A bola sai pela normal mesmo com o robô de ré ou de lado |
+| `game.py` | Loop do pygame a 60 FPS, tecla R reseta | Sem placar, sem detecção de gol |
+
+O simulador vale como bancada de testes da estratégia, desde que adaptado (Fase 1).
+
+---
+
+## 2. Hardware (definido pela equipe)
+
+**Por robô (4 robôs: 3 em campo + 1 reserva):**
+- Microcontrolador: ESP32-C3 SuperMini, rádio ESP-NOW
+- Driver: TB6612FNG (motor A = esquerdo, motor B = direito, PWM + 2 pinos de direção cada)
+- Motores: N20 6 V sem encoder. **Robôs 1 e 2 (defesa): 500 rpm. Robôs 3 e 4 (ataque e reserva): 1000 rpm.** Os dois motores de um mesmo robô são iguais
+- Limite de PWM no firmware: ~80% (motor de 6 V em bateria de 7,4 V). Nos robôs de 1000 rpm, limite normal de ~50% para andarem igual aos de 500 rpm; o atacante pode passar disso na corrida até a bola
+- Bateria LiPo 2S 7,4 V (~300 mAh), step-down MP1482 para 5 V no ESP32
+- Rodas Ø 34 mm, tração diferencial, dois apoios deslizantes
+- Sem encoder e sem chutador
+- Etiqueta de topo 80 × 80 mm presa com velcro (layout na seção 5.4)
+
+**Base:** 1 ESP32-C3 SuperMini ligado na USB do notebook. Recebe comandos pela serial e repassa por ESP-NOW para os robôs.
+
+**Câmera:** USB, alvo de 60 fps, a ≥ 2 m de altura sobre o meio de campo. Modelo exato: **a confirmar**.
+
+**Computador:** um notebook (regra: um único computador por equipe).
+
+**Atenção, chassi laranja:** o chassi e as rodas foram impressos em PLA laranja, a mesma cor da bola. De cima a etiqueta cobre o topo, mas com lente grande angular as laterais dos robôs perto das bordas da imagem aparecem e geram falsos positivos de bola. A visão precisa tratar isso (seção 5.3). A equipe também deve cobrir as laterais com fita/tinta preta fosca ou imprimir os próximos em outra cor.
+
+---
+
+## 3. Regras que afetam o software
+
+Fonte: Regras IEEE VSSS Série B 2021 (em `docs/`). O documento de construção da equipe cita a Série A 2023. Em caso de dúvida, pergunte qual vale.
+
+**Campo e bola**
+- Área de jogo 150 × 130 cm, preta fosca, paredes de 5 cm de altura
+- Gol: 40 de largura × 10 de profundidade, **fora** dos 150 cm, sem trave
+- Área do gol: retângulo 70 × 15 na frente do gol + arco de 20 (na linha da área) × 5 (para fora)
+- Círculo central r = 20. Triângulos 7 × 7 nos 4 cantos
+- Cruzes de bola livre: 37,5 da linha do gol e 25 da parede lateral; círculos de bola livre a ±20 da cruz na horizontal
+- Cruz de tiro livre/pênalti: no centro vertical, a 37,5 da linha do gol
+- Bola laranja, Ø 42,7 mm, 46 g
+- Gol vale quando a bola cruza a linha do gol **inteira**
+
+**Robôs**
+- Até 3 por time; o robô dentro da própria área é o goleiro (papel dinâmico)
+- Topo: cor do time (azul ou amarelo, **muda a cada partida**, então tem que ser configurável sem mexer em código), no máximo mais 2 cores além de preto e da cor do time, **proibido laranja, branco e cinza**. A região da cor do time precisa conter um quadrado de 3,5 cm
+- Nenhum robô além do goleiro pode cobrir mais de 30% da bola
+
+**Controle**
+- **Proibido controlar robô por teclado ou joystick durante o jogo.** O PC só manda comandos gerados de forma autônoma
+- O operador pode mandar comandos de estado (parar, posicionar, iniciar) só com autorização do juiz. No software isso vira troca de estado de jogo, nunca comando de movimento manual
+
+**Faltas e bolas paradas que a estratégia precisa respeitar**
+- Mais de 1 robô na própria área com a bola na área → pênalti contra
+- Mais de 1 robô na área adversária participando da jogada → tiro de meta contra
+- Goleiro com a bola sem disputa: tem que tirar da área em até 10 s
+- Reter a bola (nenhum outro robô consegue mover) → falta
+- Bolas paradas: início/reinício, tiro livre, pênalti, tiro de meta, bola livre (impasse de 10 s fora das áreas). Mover antes do apito = saída falsa
+- Os times trocam de lado no intervalo, então o lado de ataque é configurável
+
+---
+
+## 4. Arquitetura alvo
+
+```
+projeto/
+├── CLAUDE.md
+├── README.md
+├── requirements.txt
+├── main.py                  # --fonte sim|camera|video --atuador sim|serial|nenhum
+├── config/
+│   ├── geral.yaml           # cor do time, lado de ataque, porta serial, fps
+│   ├── robos.yaml           # por robô: id, rpm, limite PWM, ganhos, inversão de motor, offset de ângulo
+│   └── calibracao.json      # homografia + faixas HSV (gerado pela ferramenta)
+├── docs/                    # regras, projeto de construção, artigo de referência
+├── vss/
+│   ├── modelos.py           # dataclasses do estado do mundo e comandos
+│   ├── geometria.py         # normalizar ângulo, espelhar lado, distâncias, campo oficial
+│   ├── jogo.py              # máquina de estados do jogo
+│   ├── fontes/
+│   │   ├── base.py          # interface Fonte
+│   │   ├── camera.py        # FonteCamera (captura + visão)
+│   │   ├── video.py         # FonteVideo (arquivo gravado, para desenvolver sem campo)
+│   │   └── simulador.py     # FonteSimulador
+│   ├── visao/
+│   │   ├── captura.py       # thread que guarda só o último frame
+│   │   ├── calibrar.py      # ferramenta: cantos do campo + trackbars HSV
+│   │   ├── segmentacao.py   # máscaras HSV + morfologia
+│   │   ├── detector.py      # bola, robôs aliados (pose + id), adversários
+│   │   ├── rastreador.py    # Kalman da bola, suavização dos robôs
+│   │   └── overlay.py       # desenho de debug
+│   ├── controle/
+│   │   ├── cinematica.py    # (v, w) <-> (vE, vD), saturação
+│   │   └── ir_para_pose.py  # controlador de posição e ângulo
+│   ├── estrategia/
+│   │   ├── papeis.py        # atribuição dinâmica goleiro/zagueiro/atacante
+│   │   ├── goleiro.py
+│   │   ├── zagueiro.py
+│   │   ├── atacante.py
+│   │   └── bola_parada.py   # posicionamento automático
+│   └── atuadores/
+│       ├── base.py          # interface Atuador
+│       ├── serial_base.py   # AtuadorSerial (protocolo da seção 7)
+│       └── simulador.py     # AtuadorSimulador
+├── simulador/               # código pygame atual, adaptado (Fase 1)
+├── firmware/
+│   ├── robo/robo.ino
+│   └── base/base.ino
+├── ferramentas/
+│   ├── teste_motores.py     # sequências fixas, sem visão, para validar firmware
+│   ├── gravar_video.py
+│   └── metricas.py          # fps, latência, erro de posição, taxa de detecção
+└── tests/                   # pytest
+```
+
+**Princípio central:** a estratégia recebe um `EstadoMundo` em cm e devolve comandos de roda. Ela não sabe se o estado veio da câmera, de um vídeo ou do simulador, nem se o comando vai para o rádio ou para o pygame. O mesmo código roda nos três modos.
+
+### 4.1 Convenções
+- Unidades internas: cm, rad, segundos. Conversão para pixel só na visão e no desenho
+- Sistema do campo: origem no centro, **x positivo na direção do gol adversário** (+75), y positivo para cima (+65). Ângulo anti-horário a partir de +x, normalizado em (-π, π]
+- A imagem tem y para baixo: isso fica resolvido dentro da homografia, nunca espalhado pelo código
+- Lado de ataque: uma flag `atacando_para_direita` em `geral.yaml`. A entrada (visão) e a saída (comandos) são espelhadas uma vez; a estratégia sempre pensa como se atacasse para +x
+- Comandos de roda normalizados em [-1, 1]. A conversão para PWM e os limites por robô ficam na calibração do robô
+
+### 4.2 Modelos (esboço)
+```python
+@dataclass
+class EstadoBola:
+    x: float; y: float; vx: float; vy: float
+    visivel: bool; t: float
+
+@dataclass
+class EstadoRobo:
+    id: int; x: float; y: float; theta: float
+    vx: float; vy: float; w: float
+    visivel: bool
+
+@dataclass
+class EstadoMundo:
+    t: float
+    bola: EstadoBola
+    aliados: dict[int, EstadoRobo]
+    adversarios: list[EstadoRobo]   # sem theta confiável
+    estado_jogo: EstadoJogo
+
+@dataclass
+class ComandoRoda:
+    id: int; v_esq: float; v_dir: float   # [-1, 1]
+```
+
+---
+
+## 5. Visão computacional (núcleo da disciplina)
+
+Visão clássica com OpenCV. **Não usar deep learning:** o ambiente é controlado (fundo preto, bola laranja, etiquetas coloridas) e a segmentação por cor roda a 60+ fps com latência baixa. **Não usar ArUco:** o padrão tem branco, que é proibido no topo do robô.
+
+### 5.1 Captura
+- `cv2.VideoCapture` com FOURCC MJPG (muitas webcams só dão 60 fps assim)
+- Resolução: a maior que mantiver 60 fps. Referência: em 640 px de largura cobrindo ~180 cm dá ~3,5 px/cm, e um quadrado de 30 mm vira ~10 × 10 px. Funciona, mas é apertado; 1280 × 720 a 60 fps é melhor se a câmera der
+- Desligar exposição automática, balanço de branco e foco automático. Isso varia por backend (V4L2 no Linux, DirectShow/MSMF no Windows): implementar em modo "melhor esforço" e logar quais propriedades a câmera aceitou
+- Captura numa thread separada que guarda só o último frame, para não acumular buffer e latência
+- Medir e mostrar fps de captura e de processamento
+
+### 5.2 Calibração (ferramenta `vss/visao/calibrar.py`)
+1. **Campo:** o usuário clica nos 4 cantos internos da área de jogo (sem os gols). Gera a homografia pixel → cm com `cv2.getPerspectiveTransform` e uma máscara do polígono do campo (incluindo os gols) para ignorar o resto da imagem. Salva em `config/calibracao.json`
+2. **Cores:** trackbars HSV com preview da máscara ao vivo, uma faixa por cor: laranja (bola), azul, amarelo, e as cores de ID. Cuidado com o wrap do Hue no vermelho/laranja. Salvar e carregar do JSON. A calibração vai ser refeita no local da apresentação
+3. **Opcional:** correção de distorção da lente com tabuleiro de xadrez (`cv2.calibrateCamera`), se a lente grande angular curvar as linhas do campo
+
+**Paralaxe:** a homografia vale para o plano do chão. O topo do robô está a ~7,5 cm de altura, então longe do centro da imagem a posição do robô sai deslocada para fora. Correção simples, com `c` = ponto do chão logo abaixo da câmera e `H` = altura da câmera:
+
+```
+p_corrigido = c + (p - c) * (H - h) / H      # h = altura da etiqueta (~7,5 cm)
+```
+
+Na bola usar h = 4,27 / 2. Implementar primeiro sem a correção, medir o erro, depois aplicar.
+
+### 5.3 Bola
+1. Máscara laranja dentro do polígono do campo → abertura/fechamento morfológico → `findContours`
+2. Filtrar candidatos por área compatível com Ø 4,27 cm (calcular a área esperada em px a partir da escala) e por circularidade (> ~0,6)
+3. **Descartar candidatos dentro da pegada dos robôs já detectados** (raio ~5 cm do centro), por causa do chassi laranja
+4. Entre os que sobrarem, escolher o mais próximo da previsão do Kalman
+5. Centroide por `cv2.moments`, transformar para cm com `cv2.perspectiveTransform` (transformar só os pontos, não o frame inteiro, a menos que o `warpPerspective` caiba no orçamento de tempo)
+
+### 5.4 Robôs
+**Layout da etiqueta 80 × 80 mm (proposta, confirmar com a equipe):**
+- Metade de trás: faixa da cor do time (80 × ~35 mm, cabe o quadrado de 3,5 cm exigido)
+- Metade da frente: dois quadrados de 30 × 30 mm lado a lado com cores de ID
+- Fundo preto fosco
+- Cores de ID candidatas: verde, rosa/magenta, ciano, roxo. Nada de laranja, branco, cinza, azul ou amarelo
+- ID pela combinação ordenada (cor esquerda, cor direita) em relação à frente do robô. Exemplo: robô 1 = verde+verde, robô 2 = rosa+rosa, robô 3 = verde+rosa, robô 4 = rosa+verde. Confirmar quais cores a equipe tem
+
+**Detecção:**
+1. Blobs da cor do time com área compatível com a faixa
+2. Para cada blob, procurar blobs de ID num raio de ~6 cm
+3. Centro do robô: ponto médio entre o centroide da faixa e o ponto médio dos quadrados de ID
+4. Ângulo: vetor do centroide da faixa para o ponto médio dos quadrados de ID, mais um offset fino por robô em `robos.yaml`
+5. ID pela combinação de cores (esquerda/direita definida pelo produto vetorial com a direção da frente)
+6. Adversários: blobs da cor do outro time, só posição
+
+### 5.5 Rastreamento
+- Bola: `cv2.KalmanFilter` com modelo de velocidade constante (estado x, y, vx, vy). Mantém a predição por até ~0,3 s sem detecção, depois marca `visivel=False`
+- Robôs: suavização exponencial da posição; ângulo suavizado com unwrap; velocidades por diferença finita filtrada
+- Associar detecções por ID (aliados) e por vizinho mais próximo (adversários)
+
+### 5.6 Debug e gravação
+- Overlay com: polígono do campo, bola + vetor de velocidade, robôs com seta e ID, alvo de cada robô, papel, estado do jogo, fps e latência
+- Teclas para alternar as máscaras de cada cor
+- `ferramentas/gravar_video.py` e `FonteVideo` para gravar o campo real e desenvolver a visão offline
+
+### 5.7 Métricas para o relatório
+Por ser trabalho de Visão Computacional, gerar números: fps, latência captura→comando, erro de posição em cm em pontos medidos no campo, erro de ângulo, taxa de detecção da bola e de cada robô, efeito da correção de paralaxe. `ferramentas/metricas.py` deve produzir isso a partir de vídeos gravados.
+
+---
+
+## 6. Controle
+
+### 6.1 Cinemática diferencial
+```
+v_esq = v - w * L / 2
+v_dir = v + w * L / 2
+```
+`L` = distância entre as rodas (medir, por robô, em `robos.yaml`). Ao saturar, escalar os dois lados pela mesma razão para preservar a curva.
+
+### 6.2 Ir até um ponto / uma pose
+```
+erro_ang = normalizar(atan2(dy, dx) - theta)
+se |erro_ang| > π/2: andar de ré (robô simétrico) e corrigir erro_ang em π
+v = Kv * distancia * cos(erro_ang)   (saturado, com desaceleração perto do alvo)
+w = Kw * erro_ang
+```
+- Começar com controle P; adicionar D no ângulo se oscilar
+- Zona morta do motor por robô (PWM mínimo que de fato gira a roda)
+- Robôs de 500 e 1000 rpm têm ganhos e limites diferentes em `robos.yaml`
+- Melhoria posterior: campo univetorial (univector field), muito usado no VSSS brasileiro, para chegar na bola já no ângulo certo e desviar de obstáculos
+
+---
+
+## 7. Comunicação e firmware
+
+### 7.1 Protocolo PC → base (USB serial, 115200 baud)
+```
+[0xAA][0x55][seq][n] ( [id][v_esq int8][v_dir int8] ) × n [checksum XOR de seq até o último byte]
+```
+- Velocidades em -100..100 (% do limite do robô)
+- Enviado na taxa da visão (~60 Hz), um pacote com todos os robôs
+
+### 7.2 Base (ESP32-C3)
+- Lê a serial, valida cabeçalho e checksum, transmite o pacote inteiro por ESP-NOW em broadcast
+- Canal Wi-Fi fixo, configurável
+
+### 7.3 Robô (ESP32-C3)
+- Recebe o broadcast e aplica só a entrada do seu ID (constante no topo do firmware)
+- Converte % em PWM respeitando o limite do motor (80% ou 50%, configurável)
+- **Timeout de 100 ms sem comando → para os motores**
+- Constantes de pinos no topo do arquivo. **Pinos: a confirmar com a equipe. Não inventar; deixar como TODO e perguntar**
+- Usar o core Arduino-ESP32 3.x e conferir a API atual do ESP-NOW (a assinatura dos callbacks mudou entre versões)
+
+### 7.4 Ferramentas de bancada
+- `ferramentas/teste_motores.py`: manda sequências fixas (frente, ré, giro no lugar, curva) para validar firmware e sentido dos motores, sem visão
+- Teleoperação por teclado só como ferramenta de bancada em script separado, fora do jogo. **Nunca no `main.py`**
+
+---
+
+## 8. Estratégia
+
+### 8.1 Estado do jogo (`vss/jogo.py`)
+Estados: `PARADO`, `POSICIONANDO(tipo)`, `JOGANDO`. Tipos de bola parada: início/reinício (ataque ou defesa), tiro livre, pênalti (cobrando ou defendendo), tiro de meta, bola livre. O operador troca o estado por tecla quando o juiz autoriza. Em `POSICIONANDO`, os robôs vão sozinhos para as posições da bola parada e param. Em `PARADO`, todos os comandos são zero.
+
+### 8.2 Papéis
+- **Goleiro:** fica numa linha à frente do gol, acompanha o y previsto da bola, limitado à largura do gol; se a bola parar na área, tira de lá antes de 10 s
+- **Atacante:** dois estados. *Posicionar*: ir até `P = bola - k * unitario(gol_adversario - bola)`, atrás da bola. *Atacar*: quando perto de P e alinhado, avançar pela bola em direção ao gol. Nunca empurrar a bola estando entre ela e o gol adversário (evita gol contra)
+- **Zagueiro:** fica entre a bola e o próprio gol, fora da área
+- Atribuição dinâmica por distância/posição, com histerese para não trocar papel a cada frame
+
+### 8.3 Restrições
+- Só o goleiro entra na própria área
+- No máximo 1 robô na área adversária
+- Detector de travamento: robô comandado a andar mas parado por > 1 s → manobra de ré
+- Evitar paredes perto dos triângulos dos cantos
+
+---
+
+## 9. Simulador (Fase 1)
+
+Adaptar o código pygame atual para:
+- Campo oficial em cm (150 × 130, gols 40 × 10 abertos, áreas, triângulos dos cantos), renderizado com escala configurável
+- Robô quadrado de 7,5 cm, tração diferencial, recebendo `ComandoRoda` via `AtuadorSimulador`
+- **Sem chute:** só empurrão
+- Até 3 aliados + 3 adversários (adversários parados ou com comportamento simples)
+- Detecção de gol (bola inteira além da linha) e placar
+- Ruído e atraso configuráveis na "visão simulada" que alimenta `FonteSimulador`
+- Opcional: renderizar um frame sintético de cima com as etiquetas coloridas, para testar o pipeline de visão sem câmera
+- FIRASim/VSSReferee: não agora (pesado de instalar). Considerar depois se sobrar tempo
+
+---
+
+## 10. Fases e critérios de aceite
+
+Cada fase termina com um comando para rodar e um critério verificável.
+
+| Fase | Entrega | Aceite |
+|---|---|---|
+| 0 | Reorganizar repo na estrutura alvo, mover o código atual para `simulador/`, `requirements.txt`, configs, dataclasses, `main.py` com `--fonte` e `--atuador` | `python main.py --fonte sim --atuador sim` abre o simulador sem erro; `pytest` passa |
+| 1 | Simulador adaptado (seção 9) + `cinematica.py` + `ir_para_pose.py` | Clicar na tela do simulador e o robô ir até o ponto sem oscilar |
+| 2 | Captura + calibração + bola | Posição da bola em cm na tela, erro < 1,5 cm em pontos medidos, ≥ 60 fps de processamento |
+| 3 | Robôs: pose + ID + rastreamento | IDs estáveis, erro de ângulo < 5°, robôs na borda sem gerar bola falsa |
+| 4 | Firmware robô + base + protocolo + `teste_motores.py` | Robô executa as sequências; para em ≤ 100 ms se a USB for desconectada |
+| 5 | Malha fechada real | Clicar no overlay e o robô real ir até o ponto |
+| 6 | Atacante + goleiro no simulador, depois no campo | Atacante faz gol no simulador sem gol contra; goleiro defende chutes retos |
+| 7 | 3 robôs, papéis dinâmicos, bolas paradas, restrições de área | Posicionamento automático de cada bola parada; regras da seção 8.3 respeitadas |
+| 8 | Métricas e refino | `metricas.py` gera os números da seção 5.7 a partir de vídeo gravado |
+
+Paralelismo possível na equipe: Fases 2–3 (visão) andam com a câmera mesmo sem robô pronto; Fase 4 anda com o robô na bancada; Fases 1 e 6 andam só no simulador.
+
+---
+
+## 11. Como trabalhar (regras para o Claude Code)
+
+1. **Uma fase por vez.** Ao terminar, mostrar o que mudou, o comando para testar e o critério de aceite. Esperar o OK da equipe antes de seguir
+2. **Não inventar dados de hardware ou calibração:** pinos, IDs, cores das etiquetas, resolução e modelo da câmera, distância entre rodas. Deixar em config com `TODO` e perguntar
+3. Python 3.11+, `opencv-python`, `numpy`, `pyserial`, `pygame`, `pyyaml`, `pytest`. Nenhuma dependência de deep learning
+4. Nomes em português, seguindo o código existente. Type hints e docstrings curtas
+5. Testes `pytest` para o que é puro e fácil de quebrar: normalização de ângulo, espelhamento de lado, cinemática e saturação, homografia (pontos conhecidos), montagem e checksum do pacote serial, detecção em imagens sintéticas
+6. Nada de controle manual de robô no `main.py` (regra da competição)
+7. Toda conversão de unidade ou de sistema de coordenadas passa por `geometria.py` ou pela homografia, nunca espalhada pelo código
+8. Logar o tempo de cada etapa do loop (captura, visão, estratégia, envio) e expor no overlay
+9. Commits pequenos, um por fase ou subtarefa, com mensagem clara
+
+---
+
+## 12. A confirmar com a equipe
+
+- [ ] Modelo da câmera, resolução e fps reais, altura de montagem
+- [ ] Campo: oficial 150 × 130 montado ou campo menor/improvisado para a apresentação?
+- [ ] Pinos do ESP32-C3 ligados ao TB6612 (PWMA, AIN1, AIN2, PWMB, BIN1, BIN2)
+- [ ] Distância entre as rodas medida
+- [ ] Cores de ID disponíveis para as etiquetas e layout final
+- [ ] Quantos robôs vão estar prontos e se haverá adversário na apresentação
+- [ ] Qual versão das regras vale (Série B 2021 ou Série A 2023) e regras extras do professor
+- [ ] Prazo de entrega e critérios de avaliação (peso da parte de visão no relatório)
+- [ ] Sistema operacional do notebook (muda o backend da câmera)

@@ -1,0 +1,11 @@
+"""Configurações compartilhadas do jogo."""
+
+LARGURA, ALTURA = 900, 600
+
+VERDE_GRAMA = (34, 139, 34)
+VERDE_ESCURO = (28, 120, 28)
+BRANCO = (255, 255, 255)
+AZUL_ROBO = (30, 144, 255)
+AMARELO_FRENTE = (255, 215, 0)
+LARANJA_BOLA = (255, 140, 0)
+PRETO = (0, 0, 0)
