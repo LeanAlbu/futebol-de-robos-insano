@@ -24,9 +24,19 @@ venv direto, por exemplo `.\.venv\Scripts\python.exe main.py`.
 python main.py --fonte sim --atuador sim
 ```
 
-ESC ou fechar a janela encerra. A janela do simulador ainda mostra o campo antigo
-(o simulador é adaptado na Fase 1), o jogo fica em PARADO e todos os comandos de roda
-são zero; os tempos de cada etapa do loop aparecem no terminal a cada 2 s.
+ESC ou fechar a janela encerra. O simulador mostra o campo oficial em cm, os robôs do
+time (`time.papeis` em `geral.yaml`), os adversários simulados e o placar. O jogo ainda
+fica em PARADO e todos os comandos de roda são zero (a estratégia é a Fase 6); os tempos
+de cada etapa do loop aparecem no terminal a cada 2 s. Ruído e atraso da visão simulada,
+adversários e escala da janela ficam em `geral.yaml`, seção `simulador`.
+
+Teste do controle (aceite da Fase 1, ferramenta de bancada, fora do jogo): clique no
+campo e o robô vai até o ponto; `r` recomeça. A cada chegada sai o tempo, o erro e se
+oscilou:
+
+```powershell
+python -m ferramentas.teste_controle --robo 3
+```
 
 | Opção | Valores | Situação |
 |---|---|---|
@@ -130,11 +140,12 @@ vss/
   modelos.py       EstadoMundo, EstadoRobo, EstadoBola, ComandoRoda, estado do jogo
   geometria.py     campo oficial, ângulos, lado de ataque, cm <-> pixel de desenho
   configuracao.py  leitura e validação dos YAML
+  controle/        cinemática diferencial e ir até o ponto
   visao/           captura, calibração, segmentação HSV, detector, Kalman, overlay
   fontes/          interface Fonte + simulador, câmera e vídeo
   atuadores/       interface Atuador + simulador e nenhum
-simulador/         simulador pygame (antigo, manual) + sessao.py usada pelo main.py
-ferramentas/       sondar_camera, gravar_video, medir_bola, medir_robos
+simulador/         fisica.py (cm), desenho.py, sessao.py; game.py = simulador manual antigo
+ferramentas/       sondar_camera, gravar_video, medir_bola, medir_robos, teste_controle
 tests/             pytest (inclui imagens e vídeo sintéticos)
 docs/              regras, projeto de construção, artigo de referência
 ```

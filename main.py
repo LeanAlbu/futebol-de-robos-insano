@@ -147,7 +147,7 @@ def criar_fonte_e_atuador(
         from vss.atuadores.simulador import AtuadorSimulador
         from vss.fontes.simulador import FonteSimulador
 
-        sessao = SessaoSimulador(fps=geral.fps_alvo)
+        sessao = SessaoSimulador(geral, robos, fps=geral.fps_alvo)
         atuador = AtuadorSimulador(sessao) if args.atuador == "sim" else AtuadorNenhum()
         return FonteSimulador(sessao), atuador
     if args.fonte == "camera":

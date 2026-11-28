@@ -47,6 +47,22 @@ class ConfigVisao:
 
 
 @dataclass(frozen=True)
+class ConfigSimulador:
+    """Parâmetros do simulador (estimativas; não são medidas do robô real)."""
+
+    escala_px_por_cm: float = 5.0
+    ruido_posicao_cm: float = 0.3  # "visão simulada"
+    ruido_angulo_graus: float = 1.0
+    atraso_quadros: int = 2
+    constante_tempo_motor_s: float = 0.08
+    atrito_bola_por_s: float = 0.8  # desaceleração exponencial da bola
+    restituicao_parede: float = 0.8
+    restituicao_robo: float = 0.3
+    adversarios: tuple[str, ...] = ("goleiro", "parado")  # parado | goleiro
+    semente: int = 0
+
+
+@dataclass(frozen=True)
 class ConfigGeral:
     cor: CorTime
     atacando_para_direita: bool
@@ -55,6 +71,7 @@ class ConfigGeral:
     camera: ConfigCamera
     serial: ConfigSerial
     visao: ConfigVisao = ConfigVisao()
+    simulador: ConfigSimulador = ConfigSimulador()
     pasta: Path = Path("config")  # pasta de onde o arquivo foi lido
 
     @property
@@ -76,6 +93,9 @@ class ConfigRobo:
     offset_angulo_graus: float = 0.0
     etiqueta: tuple[str | None, str | None] = (None, None)  # cores de ID (esquerda, direita)
     altura_etiqueta_cm: float | None = None  # usada só na correção de paralaxe
+    velocidade_max_roda_cm_s: float | None = None  # medida; None = estimada por rpm e roda
+    ganho_v: float | None = None  # controle de posição; None = padrão de GanhosControle
+    ganho_w: float | None = None
 
 
 def _ler_yaml(caminho: Path) -> dict[str, Any]:
@@ -105,6 +125,18 @@ def _montar(cls: type, valores: dict[str, Any], origem: str) -> Any:
         return cls(**valores)
     except TypeError as e:
         raise ErroConfiguracao(f"{origem}: {e}") from e
+
+
+def _montar_simulador(valores: dict[str, Any], origem: str) -> ConfigSimulador:
+    valores = dict(valores)
+    if "adversarios" in valores:
+        valores["adversarios"] = tuple(valores["adversarios"] or ())
+        invalidos = set(valores["adversarios"]) - {"parado", "goleiro"}
+        if invalidos:
+            raise ErroConfiguracao(f"{origem}: adversários {sorted(invalidos)} inválidos (use parado ou goleiro)")
+        if len(valores["adversarios"]) > 3:
+            raise ErroConfiguracao(f"{origem}: no máximo 3 adversários")
+    return _montar(ConfigSimulador, valores, origem)
 
 
 def carregar_geral(caminho: Path) -> ConfigGeral:
@@ -144,6 +176,7 @@ def carregar_geral(caminho: Path) -> ConfigGeral:
         camera=_montar(ConfigCamera, _secao(dados, "camera", origem), f"{origem} camera"),
         serial=_montar(ConfigSerial, _secao(dados, "serial", origem), f"{origem} serial"),
         visao=_montar(ConfigVisao, dados.get("visao") or {}, f"{origem} visao"),
+        simulador=_montar_simulador(dados.get("simulador") or {}, f"{origem} simulador"),
         pasta=caminho.parent,
     )
 

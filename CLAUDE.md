@@ -12,9 +12,9 @@ Este arquivo é a fonte de contexto do projeto. Leia inteiro antes de qualquer t
 
 **Eletrônica:** peças definidas (ver seção 2), montagem em andamento. Firmware: nada.
 
-**Software autônomo:** Fase 0 concluída em 28/11/2026: estrutura de pastas, `vss/modelos.py`, `vss/geometria.py`, configs e `main.py` rodando o simulador com o jogo em PARADO (comandos zero). Fase 2 (visão da bola) implementada e testada com imagens e vídeo sintéticos em 28/11/2026; **falta o aceite no campo real** (calibrar e rodar `ferramentas/medir_bola.py`). Fase 3 (robôs: pose, ID, rastreamento, adversários) implementada e testada com imagens sintéticas em 28/11/2026; **falta definir as etiquetas** (cores em `robos.yaml`) e o aceite no campo (`ferramentas/medir_robos.py`). Ainda não há controle, estratégia nem firmware.
+**Software autônomo:** Fase 0 concluída em 28/11/2026: estrutura de pastas, `vss/modelos.py`, `vss/geometria.py`, configs e `main.py` rodando o simulador com o jogo em PARADO (comandos zero). Fase 2 (visão da bola) implementada e testada com imagens e vídeo sintéticos em 28/11/2026; **falta o aceite no campo real** (calibrar e rodar `ferramentas/medir_bola.py`). Fase 3 (robôs: pose, ID, rastreamento, adversários) implementada e testada com imagens sintéticas em 28/11/2026; **falta definir as etiquetas** (cores em `robos.yaml`) e o aceite no campo (`ferramentas/medir_robos.py`). Fase 1 (simulador em cm + `cinematica.py` + `ir_para_pose.py`) concluída em 28/11/2026: aceite automatizado em `tests/test_ir_para_pose.py` e ferramenta `ferramentas/teste_controle.py`. Ainda não há estratégia nem firmware.
 
-O simulador manual original foi movido para `simulador/` (imports relativos; roda com `python -m simulador.game`):
+O simulador manual original foi movido para `simulador/` (imports relativos; roda com `python -m simulador.game`) e continua lá só para comparação. O simulador novo (Fase 1) é `simulador/fisica.py`, `desenho.py` e `sessao.py`, e resolve os problemas da tabela abaixo:
 
 | Arquivo | O que faz | Problemas conhecidos |
 |---|---|---|
@@ -134,12 +134,13 @@ projeto/
 │       ├── serial_base.py   # AtuadorSerial (protocolo da seção 7)
 │       ├── nenhum.py        # descarta os comandos (visão sem robô)
 │       └── simulador.py     # AtuadorSimulador
-├── simulador/               # simulador manual antigo (python -m simulador.game) + sessao.py usada pelo main.py; adaptado na Fase 1
+├── simulador/               # fisica.py (cm), desenho.py, sessao.py (usada pelo main.py); game.py etc. = simulador manual antigo
 ├── firmware/
 │   ├── robo/robo.ino
 │   └── base/base.ino
 ├── ferramentas/
 │   ├── teste_motores.py     # sequências fixas, sem visão, para validar firmware
+│   ├── teste_controle.py    # clique no simulador e o robô vai até o ponto (aceite da Fase 1)
 │   ├── sondar_camera.py     # lista câmeras e mede o fps real de cada modo
 │   ├── gravar_video.py      # .avi MJPG + .csv com o instante de cada quadro
 │   ├── medir_bola.py        # erro da bola nas marcas pintadas (aceite da Fase 2)
@@ -278,6 +279,7 @@ w = Kw * erro_ang
 - Zona morta do motor por robô (PWM mínimo que de fato gira a roda)
 - Robôs de 500 e 1000 rpm têm ganhos e limites diferentes em `robos.yaml`
 - Melhoria posterior: campo univetorial (univector field), muito usado no VSSS brasileiro, para chegar na bola já no ângulo certo e desviar de obstáculos
+- **Implementado (Fase 1, `vss/controle/ir_para_pose.py`):** P em v e w, com histerese na escolha frente/ré (±20°), histerese na chegada (chega com 1,5 cm, só sai com 3 cm) e ganho angular que cai linearmente nos últimos 6 cm. Ganhos padrão kv = 3 (cm/s)/cm, kw = 6 (rad/s)/rad, v ≤ 70 cm/s, w ≤ 10 rad/s; por robô em `robos.yaml` (`ganho_v`, `ganho_w`). No simulador, com 0,3 a 0,5 cm de ruído e até 4 quadros de atraso, chega em todos os casos testados com erro < 2 cm, sem se afastar mais de 3 cm depois de chegar
 
 ---
 
@@ -337,6 +339,14 @@ Adaptar o código pygame atual para:
 - Ruído e atraso configuráveis na "visão simulada" que alimenta `FonteSimulador`
 - Opcional: renderizar um frame sintético de cima com as etiquetas coloridas, para testar o pipeline de visão sem câmera
 - FIRASim/VSSReferee: não agora (pesado de instalar). Considerar depois se sobrar tempo
+
+**Como ficou implementado (Fase 1):**
+- `simulador/fisica.py`, sem pygame (testável): campo com o contorno interno das paredes, bocas dos gols e triângulos dos cantos; motor com atraso de 1ª ordem (`constante_tempo_motor_s`); bola com atrito exponencial e quique; robô x bola por impulso na normal da face que encosta (robô de massa infinita, restituição `restituicao_robo`): empurra pela frente, não lança a bola de lado; gol quando a bola passa inteira, placar, pausa de 1 s e bola ao centro
+- Simplificações: robô x robô com círculos de 7,5 cm; robô x parede empurra os cantos de volta sem girar o robô
+- Adversários: `parado` ou `goleiro` (segue o y da bola na frente do gol, usando o mesmo `IrParaPose`), configurados em `geral.yaml`
+- Visão simulada: ruído gaussiano na posição e no ângulo e atraso em quadros (`geral.yaml`, seção `simulador`)
+- Velocidade da roda com comando 1,0: medida (`velocidade_max_roda_cm_s` em `robos.yaml`) ou estimada por rpm × limite de PWM × 7,4 V / 6 V × π × Ø / 60 (robô 1 ≈ 88 cm/s, robô 3 ≈ 110 cm/s, sem carga). **Medir na Fase 5**
+- Cliques no campo ficam numa fila da sessão, usada só por ferramentas de bancada; o `main.py` não lê cliques
 
 ---
 

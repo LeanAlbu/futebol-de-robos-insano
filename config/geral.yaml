@@ -20,6 +20,18 @@ camera:                        # confira com: python -m ferramentas.sondar_camer
   exposicao: null              # TODO null = automática. DirectShow: log2 dos segundos (-6 = 1/64 s); tecla c na calibração
   altura_montagem_cm: null     # TODO medir (regra: no mínimo 200); usada na correção de paralaxe
 
+simulador:                     # estimativas para o simulador, não medidas do robô real
+  escala_px_por_cm: 5.0        # tamanho da janela
+  ruido_posicao_cm: 0.3        # ruído da visão simulada
+  ruido_angulo_graus: 1.0
+  atraso_quadros: 2            # atraso da visão simulada, em quadros de 1/60 s
+  constante_tempo_motor_s: 0.08
+  atrito_bola_por_s: 0.8
+  restituicao_parede: 0.8
+  restituicao_robo: 0.3
+  adversarios: [goleiro, parado]   # até 3: parado | goleiro
+  semente: 0
+
 visao:
   calibracao: calibracao.json  # nesta pasta; gerado por: python -m vss.visao.calibrar
   corrigir_paralaxe: false     # ligar depois de medir o erro sem correção (CLAUDE.md 5.2)

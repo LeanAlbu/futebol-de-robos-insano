@@ -10,6 +10,9 @@ padrao:
   offset_angulo_graus: 0.0     # TODO calibrar com: python -m ferramentas.medir_robos
   etiqueta: [null, null]       # TODO cores de ID [esquerda, direita] olhando para a frente do robô
   altura_etiqueta_cm: 6.0      # TODO medir; PDF: chassi 58 mm + tampa = 60 mm (só para a paralaxe)
+  velocidade_max_roda_cm_s: null  # TODO medir na Fase 5; null = estimativa por rpm, roda e limite de PWM
+  ganho_v: null                # controle (cm/s por cm); null = padrão ajustado no simulador
+  ganho_w: null                # controle (rad/s por rad)
 
 # Etiquetas: o nome de cada cor de ID é livre (ex.: verde, rosa), mas precisa ser
 # o mesmo usado na calibração das cores. Layout confirmado (CLAUDE.md 5.4). As
