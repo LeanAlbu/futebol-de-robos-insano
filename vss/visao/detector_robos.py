@@ -1,6 +1,6 @@
 """Detecção dos robôs pela etiqueta de topo (CLAUDE.md 5.4).
 
-Layout da etiqueta 80 × 80 mm (proposta da seção 5.4, **confirmar com a equipe**):
+Layout da etiqueta 80 × 80 mm (seção 5.4, confirmado pela equipe em 28/11/2026):
 metade de trás com a faixa da cor do time (80 × ~35 mm), metade da frente com
 dois quadrados de 30 × 30 mm com as cores de ID, fundo preto.
 

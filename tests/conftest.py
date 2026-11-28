@@ -48,7 +48,7 @@ def calib() -> Calibracao:
     return calibracao_sintetica()
 
 
-# --- etiquetas sintéticas (layout proposto no CLAUDE.md 5.4) -------------------
+# --- etiquetas sintéticas (layout do CLAUDE.md 5.4) -----------------------------
 
 AZUL_BGR = (255, 80, 0)  # H ~ 110
 AMARELO_BGR = (0, 255, 255)  # H = 30
@@ -62,7 +62,7 @@ FAIXAS = {
     "rosa": FaixaHSV(145, 165, 100, 255, 100, 255),
 }
 BGR = {"azul": AZUL_BGR, "amarelo": AMARELO_BGR, "verde": VERDE_BGR, "rosa": ROSA_BGR, "laranja": LARANJA_BGR}
-# proposta: 1 verde+verde, 2 rosa+rosa, 3 verde+rosa, 4 rosa+verde
+# proposta de cores: 1 verde+verde, 2 rosa+rosa, 3 verde+rosa, 4 rosa+verde
 TABELA = {("verde", "verde"): 1, ("rosa", "rosa"): 2, ("verde", "rosa"): 3, ("rosa", "verde"): 4}
 CORES_DE = {v: k for k, v in TABELA.items()}
 
