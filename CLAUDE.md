@@ -6,26 +6,63 @@ Este arquivo é a fonte de contexto do projeto. Leia inteiro antes de qualquer t
 
 ---
 
-## 1. Estado atual (novembro de 2026)
+## 1. Estado atual (atualizado em 28/11/2026)
 
-**Mecânica:** chassi impresso em 3D (revisão 2, 72 × 72 × 58 mm), rodas impressas com o-ring como pneu e chave liga/desliga montadas. Tampa e eletrônica ainda em montagem.
+> Para quem chegou agora: rode "Como começar", leia a tabela de fases e a seção 12 (o que a equipe ainda precisa responder). Os comandos de cada ferramenta estão no `README.md`.
 
-**Eletrônica:** peças definidas (ver seção 2), montagem em andamento. Firmware: nada.
+### Resumo
+- **Mecânica:** chassi impresso em 3D (revisão 2, 72 × 72 × 58 mm), rodas impressas com o-ring como pneu e chave liga/desliga montadas. Tampa e eletrônica ainda em montagem. **Os robôs ainda não andam**
+- **Eletrônica:** peças definidas (seção 2), montagem em andamento. **Firmware: nada** (falta a pinagem, seção 12)
+- **Software:** Fases 0, 1, 2 e 3 com código pronto e testado (402 testes `pytest`, todos passando). A visão (Fases 2 e 3) foi testada só com imagens e vídeos sintéticos: **ainda não rodou com a câmera Intelbras no campo real**. Estratégia, firmware e comunicação com os robôs ainda não existem
+- **Apresentação:** 29/11/2026, 2 × 2 (goleiro + 1 jogador de linha por time). Até lá não dá para ter o jogo autônomo completo no campo real: faltam firmware, etiquetas e o aceite da visão. Veja "Próximos passos"
 
-**Software autônomo:** Fase 0 concluída em 28/11/2026: estrutura de pastas, `vss/modelos.py`, `vss/geometria.py`, configs e `main.py` rodando o simulador com o jogo em PARADO (comandos zero). Fase 2 (visão da bola) implementada e testada com imagens e vídeo sintéticos em 28/11/2026; **falta o aceite no campo real** (calibrar e rodar `ferramentas/medir_bola.py`). Fase 3 (robôs: pose, ID, rastreamento, adversários) implementada e testada com imagens sintéticas em 28/11/2026; **falta definir as etiquetas** (cores em `robos.yaml`) e o aceite no campo (`ferramentas/medir_robos.py`). Fase 1 (simulador em cm + `cinematica.py` + `ir_para_pose.py`) concluída em 28/11/2026: aceite automatizado em `tests/test_ir_para_pose.py` e ferramenta `ferramentas/teste_controle.py`. Ainda não há estratégia nem firmware.
+### Como começar (Windows, PowerShell)
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe main.py --fonte sim --atuador sim
+```
+Os testes não precisam de câmera nem de robô: usam imagens e vídeos sintéticos e o simulador sem janela.
 
-O simulador manual original foi movido para `simulador/` (imports relativos; roda com `python -m simulador.game`) e continua lá só para comparação. O simulador novo (Fase 1) é `simulador/fisica.py`, `desenho.py` e `sessao.py`, e resolve os problemas da tabela abaixo:
+### Andamento por fase (critérios de aceite na seção 10)
+| Fase | Situação | O que existe | O que falta |
+|---|---|---|---|
+| 0. Estrutura | **Concluída** | Pastas, `vss/modelos.py`, `vss/geometria.py`, `vss/configuracao.py`, `config/*.yaml`, interfaces `Fonte` e `Atuador`, `main.py` com `--fonte` e `--atuador` | Nada |
+| 1. Simulador + controle | **Concluída** (aceite no simulador) | `simulador/fisica.py`, `desenho.py`, `sessao.py`; `vss/controle/cinematica.py`, `ir_para_pose.py`; `ferramentas/teste_controle.py` | Ganhos e velocidade da roda são estimativas: reajustar na Fase 5 |
+| 2. Visão da bola | **Código pronto, falta o aceite no campo** | Captura em thread, calibração (homografia + HSV), detector, Kalman, overlay, `FonteCamera`, `FonteVideo`; ferramentas `sondar_camera`, `gravar_video`, `medir_bola` | Ligar a Intelbras, calibrar no campo, rodar `medir_bola` (erro < 1,5 cm, ≥ 60 fps) |
+| 3. Robôs na visão | **Código pronto, falta etiqueta e aceite** | `vss/visao/detector_robos.py` (pose, ID, adversários, faixas emendadas), rastreamento, filtro de bola falsa no chassi laranja, `medir_robos` | Escolher as cores, escrever no `robos.yaml`, imprimir, calibrar, rodar `medir_robos` |
+| 4. Firmware e rádio | Não iniciada | Nada | Pinos do ESP32 (seção 12), `firmware/robo`, `firmware/base`, `AtuadorSerial`, `ferramentas/teste_motores.py` |
+| 5. Malha fechada real | Não iniciada | Controle e ferramenta de clique prontos para o simulador | Depende de 2, 3 e 4. Medir `velocidade_max_roda_cm_s`, zona morta e sentido dos motores |
+| 6. Goleiro + atacante | Não iniciada (**próxima recomendada**) | `IrParaPose`; simulador com goleiro adversário simples | `vss/estrategia/goleiro.py` e `atacante.py`, ligados no `decidir()` do `main.py` |
+| 7. Papéis e bolas paradas | Não iniciada | Tipos `FaseJogo` e `BolaParada` em `modelos.py` | `vss/jogo.py` (troca de estado por tecla), posicionamentos, restrições de área |
+| 8. Métricas | Não iniciada | `medir_bola` e `medir_robos` já salvam CSV em `medicoes/` | `ferramentas/metricas.py` a partir de vídeo gravado |
 
-| Arquivo | O que faz | Problemas conhecidos |
-|---|---|---|
-| `simulador/config.py` | Tela 900 × 600 px e cores | Tudo em pixel, precisa ir para cm. Campo verde com linhas brancas (o real é preto) |
-| `simulador/campo.py` | Desenha campo, áreas e gols | Medidas não são as oficiais: 820 × 520 px (proporção 1,58 contra 1,15), sem triângulos dos cantos nem arco da área |
-| `simulador/bola.py` | Bola com atrito 0,985/frame e quique 0,8 | Quica na boca do gol (`margem = 40 + raio` nas 4 paredes), então gol é impossível. Física por frame, não por segundo (se o FPS cai, tudo fica lento). Zera `vx` e `vy` separadamente abaixo de 0,05, o que entorta o fim da trajetória |
-| `simulador/robo.py` | Robô circular com ângulo + velocidade, setas/WASD | Modelo "girar + andar", precisa receber velocidade de cada roda (vE, vD). Robô real é quadrado. Ângulo em graus e, como o y da tela cresce para baixo, cresce no sentido horário (oposto da seção 4.1) |
-| `simulador/colisoes.py` | Robô empurra a bola; espaço chuta com força 14 | **O robô real não tem chutador.** Remover o chute. A bola sai pela normal mesmo com o robô de ré ou de lado. O contato sobrescreve a velocidade da bola: bola rápida batendo em robô parado sai a 2,5 px/frame, sem rebater. O fator 1,4 faz todo toque virar um mini-chute |
-| `simulador/game.py` | Loop do pygame a 60 FPS, tecla R reseta | Sem placar, sem detecção de gol. Um robô só, sem colisão entre robôs |
+### Próximos passos sugeridos
+1. **Fase 6 no simulador** (não depende dos robôs): goleiro andando de lado e seguindo o y previsto da bola, limitado à largura do gol; atacante se posicionando atrás da bola e conduzindo até o gol, sem gol contra. Hoje `decidir()` no `main.py` sempre devolve zero porque o jogo fica em `PARADO`; a Fase 6 precisa de um jeito de colocar o jogo em `JOGANDO` (troca de estado é permitida pela regra; comando de movimento manual não)
+2. **Aceite da visão no campo** (Fases 2 e 3) assim que a câmera estiver montada, na ordem do README, seção "Visão no campo"
+3. **Firmware** (Fase 4) assim que a pinagem estiver definida
+4. **Fase 5** com o primeiro robô montado: `ferramentas/teste_controle.py` hoje só funciona no simulador e precisa ganhar o modo câmera + serial
 
-O simulador vale como bancada de testes da estratégia, desde que adaptado (Fase 1).
+### Números já medidos (para o relatório)
+- Visão da bola, quadro sintético, neste notebook: 1,0 ms (640 × 480), 2,9 ms (1280 × 720), 7,0 ms (1920 × 1080) por quadro
+- Visão com 5 robôs e bola em 1280 × 720: ~9 ms por quadro. Em vídeo sintético: 4 IDs certos em 240 de 240 quadros, bola certa em 240 de 240, nenhum candidato falso com lateral laranja de robô na borda
+- Precisão em quadro sintético: robô < 0,3 cm e < 1,5° em qualquer ângulo; bola < 0,2 cm (< 0,4 cm depois de compressão MJPG)
+- Captura em thread com câmera virtual a 60 fps: nenhum quadro perdido; o quadro tem 0,8 ms de idade quando a visão o pega
+- Controle no simulador: 7 trajetos × 4 cenários (até 0,5 cm de ruído e 4 quadros de atraso) chegam em < 3 s, com erro final < 2 cm e sem oscilar
+- **Faltam os números reais** (campo e câmera): erro em cm nas marcas, erro de ângulo, fps e latência reais
+
+### Decisões já tomadas (não reabrir sem motivo)
+- Lado de ataque por rotação de 180°, não por reflexo: os comandos de roda não mudam (seção 4.1)
+- Calibração por até 10 pontos na base das paredes, porque os cantos ficam escondidos pelos triângulos (seção 5.2)
+- Layout da etiqueta confirmado (seção 5.4). **As cores ainda não: não preencher por conta própria**
+- Resolução recomendada 1280 × 720: em 1080p a visão com robôs passa de 16,7 ms
+- Janela de debug a 30 Hz com `cv2.pollKey()`: no Windows `cv2.waitKey(1)` trava ~15,6 ms (seção 5.1)
+- Clicar para mandar o robô a um ponto só existe em ferramenta de bancada (`ferramentas/teste_controle.py`), nunca no `main.py`
+- O simulador manual antigo continua em `simulador/game.py` (com `config.py`, `campo.py`, `bola.py`, `robo.py`, `colisoes.py`) só para comparação, roda com `python -m simulador.game`. `docs/original/game_original.py` não se mexe
+
+### Simulador manual antigo (registro)
+Problemas do simulador recebido, todos resolvidos no simulador novo da Fase 1: tudo em pixel e por quadro; campo fora de escala (820 × 520 px, proporção 1,58 contra 1,15) sem triângulos dos cantos nem arco da área; a bola quicava na boca do gol (`margem = 40 + raio` nas 4 paredes), então gol era impossível; robô circular, modelo "girar + andar" pelo teclado, ângulo em graus no sentido horário; chute com espaço e bola saindo pela normal mesmo com o robô de lado; o contato sobrescrevia a velocidade da bola (fator 1,4: todo toque virava um mini-chute); sem placar, sem gol, um robô só.
 
 ---
 
@@ -88,6 +125,8 @@ Fonte: Regras IEEE VSSS Série B 2021 (em `docs/`). O documento de construção 
 
 ## 4. Arquitetura alvo
 
+Itens marcados com **(a fazer)** ainda não existem; todo o resto já está no repositório.
+
 ```
 projeto/
 ├── CLAUDE.md
@@ -97,13 +136,13 @@ projeto/
 ├── config/
 │   ├── geral.yaml           # cor do time, lado de ataque, porta serial, fps
 │   ├── robos.yaml           # por robô: id, rpm, limite PWM, ganhos, inversão de motor, offset de ângulo
-│   └── calibracao.json      # homografia + faixas HSV (gerado pela ferramenta)
+│   └── calibracao.json      # homografia + faixas HSV (gerado por vss.visao.calibrar; ainda não gerado)
 ├── docs/                    # regras, projeto de construção, artigo de referência
 ├── vss/
 │   ├── modelos.py           # dataclasses do estado do mundo e comandos
 │   ├── geometria.py         # normalizar ângulo, espelhar lado, distâncias, campo oficial
 │   ├── configuracao.py      # leitura e validação dos YAML
-│   ├── jogo.py              # máquina de estados do jogo
+│   ├── jogo.py              # máquina de estados do jogo (a fazer, Fase 7)
 │   ├── fontes/
 │   │   ├── base.py          # interface Fonte
 │   │   ├── visao.py         # base comum de câmera e vídeo (visão + overlay)
@@ -114,7 +153,7 @@ projeto/
 │   │   ├── captura.py       # thread que guarda só o último frame
 │   │   ├── calibracao.py    # homografia, máscara do campo, faixas HSV, JSON
 │   │   ├── calibrar.py      # ferramenta: pontos do campo + trackbars HSV
-│   │   ├── processador.py   # quadro -> detecção -> Kalman -> EstadoBola
+│   │   ├── processador.py   # quadro -> robôs + bola -> rastreamento
 │   │   ├── segmentacao.py   # máscaras HSV + morfologia
 │   │   ├── detector.py      # bola
 │   │   ├── detector_robos.py # robôs aliados (pose + id), adversários
@@ -123,7 +162,7 @@ projeto/
 │   ├── controle/
 │   │   ├── cinematica.py    # (v, w) <-> (vE, vD), saturação
 │   │   └── ir_para_pose.py  # controlador de posição e ângulo
-│   ├── estrategia/
+│   ├── estrategia/          # (a fazer, Fases 6 e 7)
 │   │   ├── papeis.py        # atribuição dinâmica goleiro/zagueiro/atacante
 │   │   ├── goleiro.py
 │   │   ├── zagueiro.py
@@ -131,22 +170,24 @@ projeto/
 │   │   └── bola_parada.py   # posicionamento automático
 │   └── atuadores/
 │       ├── base.py          # interface Atuador
-│       ├── serial_base.py   # AtuadorSerial (protocolo da seção 7)
+│       ├── serial_base.py   # AtuadorSerial (protocolo da seção 7) (a fazer, Fase 4)
 │       ├── nenhum.py        # descarta os comandos (visão sem robô)
 │       └── simulador.py     # AtuadorSimulador
 ├── simulador/               # fisica.py (cm), desenho.py, sessao.py (usada pelo main.py); game.py etc. = simulador manual antigo
-├── firmware/
+├── firmware/                # (a fazer, Fase 4)
 │   ├── robo/robo.ino
 │   └── base/base.ino
 ├── ferramentas/
-│   ├── teste_motores.py     # sequências fixas, sem visão, para validar firmware
+│   ├── teste_motores.py     # sequências fixas, sem visão, para validar firmware (a fazer, Fase 4)
 │   ├── teste_controle.py    # clique no simulador e o robô vai até o ponto (aceite da Fase 1)
 │   ├── sondar_camera.py     # lista câmeras e mede o fps real de cada modo
 │   ├── gravar_video.py      # .avi MJPG + .csv com o instante de cada quadro
 │   ├── medir_bola.py        # erro da bola nas marcas pintadas (aceite da Fase 2)
 │   ├── medir_robos.py       # ângulo, troca de ID e bola falsa na borda (aceite da Fase 3)
-│   └── metricas.py          # fps, latência, erro de posição, taxa de detecção
-└── tests/                   # pytest
+│   └── metricas.py          # fps, latência, erro de posição, taxa de detecção (a fazer, Fase 8)
+├── medicoes/                # CSVs de medir_bola e medir_robos (criada na primeira medição)
+├── gravacoes/               # vídeos de gravar_video (fora do git)
+└── tests/                   # pytest (402 testes)
 ```
 
 **Princípio central:** a estratégia recebe um `EstadoMundo` em cm e devolve comandos de roda. Ela não sabe se o estado veio da câmera, de um vídeo ou do simulador, nem se o comando vai para o rádio ou para o pygame. O mesmo código roda nos três modos.
@@ -158,8 +199,16 @@ projeto/
 - Lado de ataque: uma flag `atacando_para_direita` em `geral.yaml` (direita da imagem da câmera). Quando é `false`, o estado é girado 180° em torno do centro uma vez (`geometria.para_referencia_do_time`); a estratégia sempre pensa como se atacasse para +x. A rotação (e não um reflexo) preserva frente e esquerda/direita do robô, então os comandos de roda voltam sem conversão nenhuma
 - Comandos de roda normalizados em [-1, 1]. A conversão para PWM e os limites por robô ficam na calibração do robô
 
-### 4.2 Modelos (esboço)
+### 4.2 Modelos (implementados em `vss/modelos.py`)
 ```python
+class CorTime(Enum): AZUL, AMARELO
+class FaseJogo(Enum): PARADO, POSICIONANDO, JOGANDO
+class BolaParada(Enum): INICIO, TIRO_LIVRE, PENALTI, TIRO_DE_META, BOLA_LIVRE
+
+@dataclass(frozen=True)
+class EstadoJogo:
+    fase: FaseJogo = PARADO; bola_parada: BolaParada | None; nossa_posse: bool | None
+
 @dataclass
 class EstadoBola:
     x: float; y: float; vx: float; vy: float
@@ -181,7 +230,7 @@ class EstadoMundo:
 
 @dataclass
 class ComandoRoda:
-    id: int; v_esq: float; v_dir: float   # [-1, 1]
+    id: int; v_esq: float; v_dir: float   # [-1, 1]; fora disso ou NaN levanta ValueError
 ```
 
 ---
@@ -211,6 +260,8 @@ p_corrigido = c + (p - c) * (H - h) / H      # h = altura da etiqueta (~7,5 cm)
 ```
 
 Na bola usar h = 4,27 / 2. Implementar primeiro sem a correção, medir o erro, depois aplicar.
+
+**Implementado:** `geometria.corrigir_paralaxe`, ligada por `visao.corrigir_paralaxe` em `geral.yaml` (desligada por padrão; precisa de `camera.altura_montagem_cm`). O ponto abaixo da câmera é aproximado pelo centro da imagem. A altura da etiqueta em `robos.yaml` está 6,0 cm (PDF: chassi 58 mm + tampa = 60 mm), não 7,5: medir.
 
 ### 5.3 Bola
 1. Máscara laranja dentro do polígono do campo → abertura/fechamento morfológico → `findContours`
@@ -248,14 +299,18 @@ Na bola usar h = 4,27 / 2. Implementar primeiro sem a correção, medir o erro, 
 - Bola: `cv2.KalmanFilter` com modelo de velocidade constante (estado x, y, vx, vy). Mantém a predição por até ~0,3 s sem detecção, depois marca `visivel=False`
 - Robôs: suavização exponencial da posição; ângulo suavizado com unwrap; velocidades por diferença finita filtrada
 - Associar detecções por ID (aliados) e por vizinho mais próximo (adversários)
+- **Implementado (`vss/visao/rastreador.py`):** Kalman com dt variável, reinicia se a medida pular mais de 30 cm (bola reposicionada pelo juiz). Robôs com suavização 0,6 na posição e no ângulo e 0,3 nas velocidades, perdidos depois de 0,3 s. Adversários associados até 20 cm, esquecidos depois de 0,5 s, com ids negativos
 
 ### 5.6 Debug e gravação
 - Overlay com: polígono do campo, bola + vetor de velocidade, robôs com seta e ID, alvo de cada robô, papel, estado do jogo, fps e latência
 - Teclas para alternar as máscaras de cada cor
 - `ferramentas/gravar_video.py` e `FonteVideo` para gravar o campo real e desenvolver a visão offline
+- **Implementado:** campo projetado, bola com seta, robôs com ID e seta, adversários, fps, latência e quadros perdidos; tecla `m` alterna entre imagem e máscaras (bola, time, IDs, adversário); clique mostra a posição em cm. **Falta** mostrar alvo, papel e estado do jogo (Fases 6 e 7). `gravar_video` salva um `.csv` com o instante de cada quadro, que a `FonteVideo` usa como relógio
 
 ### 5.7 Métricas para o relatório
 Por ser trabalho de Visão Computacional, gerar números: fps, latência captura→comando, erro de posição em cm em pontos medidos no campo, erro de ângulo, taxa de detecção da bola e de cada robô, efeito da correção de paralaxe. `ferramentas/metricas.py` deve produzir isso a partir de vídeos gravados.
+
+Por enquanto, `ferramentas/medir_bola.py` (erro nas 15 marcas pintadas, fps) e `ferramentas/medir_robos.py` (ângulo, troca de ID, bola falsa na borda, sugestão de offset) salvam CSVs em `medicoes/`. Os números sintéticos já medidos estão na seção 1.
 
 ---
 
@@ -285,6 +340,8 @@ w = Kw * erro_ang
 
 ## 7. Comunicação e firmware
 
+**Nada implementado ainda (Fase 4).** Falta a pinagem (seção 12).
+
 ### 7.1 Protocolo PC → base (USB serial, 115200 baud)
 ```
 [0xAA][0x55][seq][n] ( [id][v_esq int8][v_dir int8] ) × n [checksum XOR de seq até o último byte]
@@ -311,6 +368,8 @@ w = Kw * erro_ang
 
 ## 8. Estratégia
 
+**Nada implementado ainda (Fases 6 e 7).** Para a apresentação (2 × 2) bastam goleiro e atacante, com papéis fixos em `geral.yaml` (`time.papeis`; hoje robô 1 goleiro e robô 3 atacante, a confirmar).
+
 ### 8.1 Estado do jogo (`vss/jogo.py`)
 Estados: `PARADO`, `POSICIONANDO(tipo)`, `JOGANDO`. Tipos de bola parada: início/reinício (ataque ou defesa), tiro livre, pênalti (cobrando ou defendendo), tiro de meta, bola livre. O operador troca o estado por tecla quando o juiz autoriza. Em `POSICIONANDO`, os robôs vão sozinhos para as posições da bola parada e param. Em `PARADO`, todos os comandos são zero.
 
@@ -328,7 +387,7 @@ Estados: `PARADO`, `POSICIONANDO(tipo)`, `JOGANDO`. Tipos de bola parada: iníci
 
 ---
 
-## 9. Simulador (Fase 1)
+## 9. Simulador (Fase 1, concluída)
 
 Adaptar o código pygame atual para:
 - Campo oficial em cm (150 × 130, gols 40 × 10 abertos, áreas, triângulos dos cantos), renderizado com escala configurável
@@ -354,17 +413,17 @@ Adaptar o código pygame atual para:
 
 Cada fase termina com um comando para rodar e um critério verificável.
 
-| Fase | Entrega | Aceite |
-|---|---|---|
-| 0 | Reorganizar repo na estrutura alvo, mover o código atual para `simulador/`, `requirements.txt`, configs, dataclasses, `main.py` com `--fonte` e `--atuador` | `python main.py --fonte sim --atuador sim` abre o simulador sem erro; `pytest` passa |
-| 1 | Simulador adaptado (seção 9) + `cinematica.py` + `ir_para_pose.py` | Clicar na tela do simulador e o robô ir até o ponto sem oscilar |
-| 2 | Captura + calibração + bola | Posição da bola em cm na tela, erro < 1,5 cm em pontos medidos, ≥ 60 fps de processamento |
-| 3 | Robôs: pose + ID + rastreamento | IDs estáveis, erro de ângulo < 5°, robôs na borda sem gerar bola falsa |
-| 4 | Firmware robô + base + protocolo + `teste_motores.py` | Robô executa as sequências; para em ≤ 100 ms se a USB for desconectada |
-| 5 | Malha fechada real | Clicar no overlay e o robô real ir até o ponto |
-| 6 | Atacante + goleiro no simulador, depois no campo | Atacante faz gol no simulador sem gol contra; goleiro defende chutes retos |
-| 7 | 3 robôs, papéis dinâmicos, bolas paradas, restrições de área | Posicionamento automático de cada bola parada; regras da seção 8.3 respeitadas |
-| 8 | Métricas e refino | `metricas.py` gera os números da seção 5.7 a partir de vídeo gravado |
+| Fase | Entrega | Aceite | Situação (28/11/2026) |
+|---|---|---|---|
+| 0 | Reorganizar repo na estrutura alvo, mover o código atual para `simulador/`, `requirements.txt`, configs, dataclasses, `main.py` com `--fonte` e `--atuador` | `python main.py --fonte sim --atuador sim` abre o simulador sem erro; `pytest` passa | Concluída |
+| 1 | Simulador adaptado (seção 9) + `cinematica.py` + `ir_para_pose.py` | Clicar na tela do simulador e o robô ir até o ponto sem oscilar | Concluída no simulador (`tests/test_ir_para_pose.py`, `ferramentas/teste_controle.py`) |
+| 2 | Captura + calibração + bola | Posição da bola em cm na tela, erro < 1,5 cm em pontos medidos, ≥ 60 fps de processamento | Código pronto; falta o aceite com a câmera no campo |
+| 3 | Robôs: pose + ID + rastreamento | IDs estáveis, erro de ângulo < 5°, robôs na borda sem gerar bola falsa | Código pronto; faltam as cores das etiquetas e o aceite no campo |
+| 4 | Firmware robô + base + protocolo + `teste_motores.py` | Robô executa as sequências; para em ≤ 100 ms se a USB for desconectada | Não iniciada (falta a pinagem) |
+| 5 | Malha fechada real | Clicar no overlay e o robô real ir até o ponto | Não iniciada |
+| 6 | Atacante + goleiro no simulador, depois no campo | Atacante faz gol no simulador sem gol contra; goleiro defende chutes retos | Não iniciada (próxima recomendada) |
+| 7 | 3 robôs, papéis dinâmicos, bolas paradas, restrições de área | Posicionamento automático de cada bola parada; regras da seção 8.3 respeitadas | Não iniciada |
+| 8 | Métricas e refino | `metricas.py` gera os números da seção 5.7 a partir de vídeo gravado | Não iniciada |
 
 Paralelismo possível na equipe: Fases 2–3 (visão) andam com a câmera mesmo sem robô pronto; Fase 4 anda com o robô na bancada; Fases 1 e 6 andam só no simulador.
 
@@ -381,6 +440,9 @@ Paralelismo possível na equipe: Fases 2–3 (visão) andam com a câmera mesmo 
 7. Toda conversão de unidade ou de sistema de coordenadas passa por `geometria.py` ou pela homografia, nunca espalhada pelo código
 8. Logar o tempo de cada etapa do loop (captura, visão, estratégia, envio) e expor no overlay
 9. Commits pequenos, um por fase ou subtarefa, com mensagem clara
+10. Rodar `pytest` antes de cada commit. Os testes usam imagens e vídeos sintéticos e o simulador sem janela; não precisam de câmera nem de robô. Visão nova: testar com quadro sintético (`tests/conftest.py` tem calibração, bola e etiquetas sintéticas)
+11. Ao terminar uma fase, atualizar a tabela da seção 1 e a coluna de situação da seção 10
+12. No Windows, rodar tudo com `.\.venv\Scripts\python.exe` (ou com a venv ativada)
 
 ---
 
@@ -398,12 +460,12 @@ Respostas recebidas em 28/11/2026. `[x]` = respondido. `[ ]` = em aberto, com o 
 **Respondido em parte**
 - [ ] *[Fase 2]* Câmera: **Intelbras WCI 1080p**. Pela ficha da Intelbras, 1080p a 60 fps; a variante "WCI 1080p Lite" é 30 fps. Lojas informam ângulo de 70,6° (não está na ficha oficial). Falta: confirmar que não é a Lite, medir o fps real em MJPG no notebook (1280 × 720 e 1920 × 1080), altura de montagem e se o campo inteiro (≈ 180 × 135 com paredes) cabe na imagem. Em 28/11/2026 a Intelbras **não estava conectada**: `ferramentas/sondar_camera.py` achou o índice 0 = "Integrated Camera" (YUY2, ~9 fps naquela luz) e o índice 1 = "OBS Virtual Camera" (NV12, câmera virtual). Ligada a Intelbras, o índice dela provavelmente muda: rodar o sondar de novo
 - [ ] *[Fase 4]* Pinos do ESP32-C3 no TB6612: a equipe indicou `docs/projeto_construcao_vss.pdf`, mas o PDF só diz "3 pinos (GPIO)" por motor, **sem os números**. O que o PDF diz: VCC e STBY do TB6612 vão no 3V3 (STBY não usa GPIO); motor A = esquerdo, motor B = direito. Faltam os GPIOs de PWMA, AIN1, AIN2, PWMB, BIN1, BIN2
-- [ ] *[Fase 1, valor exato na Fase 5]* Rodas: a equipe disse "um pouco menos de 4 cm" de diâmetro; o PDF diz roda Ø 34 mm com o-ring de 2 mm. Medir com paquímetro o diâmetro externo com o pneu. Confirmar se os 7 cm entre rodas são de centro a centro da banda de rodagem (é o `L` da cinemática)
-- [ ] *[antes da Fase 1]* Prazo e avaliação: o que exatamente é apresentado e avaliado em 29/11 (jogo autônomo no campo real, demonstração da visão, relatório)? Peso da parte de visão?
+- [ ] *[Fase 5]* Rodas (o simulador usa 3,4 cm e 7 cm por enquanto): a equipe disse "um pouco menos de 4 cm" de diâmetro; o PDF diz roda Ø 34 mm com o-ring de 2 mm. Medir com paquímetro o diâmetro externo com o pneu. Confirmar se os 7 cm entre rodas são de centro a centro da banda de rodagem (é o `L` da cinemática)
+- [ ] *[agora]* Prazo e avaliação: o que exatamente é apresentado e avaliado em 29/11 (jogo autônomo no campo real, demonstração da visão, relatório)? Peso da parte de visão?
 
 **Em aberto**
-- [ ] *[antes da Fase 1]* Adversário do 2 × 2: são os 4 robôs da equipe divididos em dois times (o software controla azul e amarelo ao mesmo tempo, com uma câmera só) ou outra equipe com sistema próprio?
-- [ ] *[antes da Fase 1]* Quais robôs jogam no nosso time. Sugestão: robô 1 (500 rpm) no gol e robô 3 (1000 rpm) na linha
+- [ ] *[antes da Fase 6]* Adversário do 2 × 2: são os 4 robôs da equipe divididos em dois times (o software controla azul e amarelo ao mesmo tempo, com uma câmera só) ou outra equipe com sistema próprio?
+- [ ] *[antes da Fase 6]* Quais robôs jogam no nosso time. Hoje `geral.yaml` usa a sugestão: robô 1 (500 rpm) no gol e robô 3 (1000 rpm) na linha
 - [ ] *[Fase 3]* Cores de ID das etiquetas (com 2 robôs por time bastam 2 combinações). **Layout confirmado em 28/11/2026**: faixa do time atrás, dois quadrados de 30 × 30 mm na frente, fundo preto (seção 5.4). As cores de exemplo (verde/rosa) foram descartadas: a equipe escolhe outras quando os robôs estiverem prontos e ela mesma escreve em `etiqueta` no `robos.yaml`. Depois: calibrar as cores e medir com `ferramentas/medir_robos.py`. Não preencher cores por conta própria
 - [ ] *[Fase 2]* Cor da face interna das paredes: branca (texto e figura da Série B 2021) ou preta (texto da Série A 2023, segundo o projeto de construção)?
 - [ ] *[Fase 7]* Versão das regras (Série B 2021 ou Série A 2023) e regras extras do professor para o 2 × 2

@@ -3,7 +3,8 @@
 Time de futebol de robôs da categoria IEEE Very Small Size Soccer, trabalho final de
 Visão Computacional (Ciência da Computação, UFT). A câmera filma o campo de cima, o
 computador acha a bola e os robôs, decide a jogada e manda a velocidade de cada roda
-por rádio. O contexto completo do projeto está em [CLAUDE.md](CLAUDE.md).
+por rádio. O contexto completo do projeto está em [CLAUDE.md](CLAUDE.md); o estado atual,
+as fases que faltam e o que a equipe ainda precisa decidir estão na seção 1 dele.
 
 ## Instalação (Windows, Python 3.11 ou mais novo)
 
