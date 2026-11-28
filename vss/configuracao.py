@@ -29,12 +29,21 @@ class ConfigCamera:
     altura: int
     fps: int
     altura_montagem_cm: float | None
+    fourcc: str = "MJPG"
+    exposicao: float | None = None  # None = exposição automática
 
 
 @dataclass(frozen=True)
 class ConfigSerial:
     porta: str | None
     baud: int
+
+
+@dataclass(frozen=True)
+class ConfigVisao:
+    calibracao: str = "calibracao.json"  # relativo à pasta config/
+    corrigir_paralaxe: bool = False
+    mostrar_overlay: bool = True
 
 
 @dataclass(frozen=True)
@@ -45,6 +54,12 @@ class ConfigGeral:
     fps_alvo: int
     camera: ConfigCamera
     serial: ConfigSerial
+    visao: ConfigVisao = ConfigVisao()
+    pasta: Path = Path("config")  # pasta de onde o arquivo foi lido
+
+    @property
+    def caminho_calibracao(self) -> Path:
+        return self.pasta / self.visao.calibracao
 
 
 @dataclass(frozen=True)
@@ -127,6 +142,8 @@ def carregar_geral(caminho: Path) -> ConfigGeral:
         fps_alvo=int(loop.get("fps_alvo", 60)),
         camera=_montar(ConfigCamera, _secao(dados, "camera", origem), f"{origem} camera"),
         serial=_montar(ConfigSerial, _secao(dados, "serial", origem), f"{origem} serial"),
+        visao=_montar(ConfigVisao, dados.get("visao") or {}, f"{origem} visao"),
+        pasta=caminho.parent,
     )
 
 

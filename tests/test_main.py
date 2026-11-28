@@ -15,22 +15,16 @@ PASTA_CONFIG = Path(__file__).resolve().parent.parent / "config"
 @pytest.mark.parametrize(
     ("argv", "trecho"),
     [
-        (["--fonte", "camera", "--atuador", "serial"], "Fonte 'camera' ainda não implementado (Fase 2)"),
-        (["--fonte", "video"], "Fonte 'video' ainda não implementado"),
+        (["--fonte", "camera", "--atuador", "serial"], "Atuador 'serial' ainda não implementado (Fase 4)"),
         (["--atuador", "serial"], "Atuador 'serial' ainda não implementado (Fase 4)"),
-        (["--atuador", "nenhum"], "Atuador 'nenhum' ainda não implementado"),
+        (["--fonte", "camera", "--atuador", "sim"], "só funciona com a fonte 'sim'"),
+        (["--fonte", "video", "--atuador", "nenhum"], "precisa do arquivo: --video"),
+        (["--video", "x.avi"], "--video só vale com --fonte video"),
     ],
 )
-def test_opcoes_nao_implementadas_saem_com_mensagem(argv, trecho, capsys):
+def test_combinacoes_invalidas_saem_com_mensagem(argv, trecho, capsys):
     assert main.main(argv) == 2
     assert trecho in capsys.readouterr().err
-
-
-def test_atuador_sim_exige_fonte_sim(monkeypatch):
-    # finge que a câmera já existe: a combinação camera + atuador sim continua proibida
-    monkeypatch.delitem(main.NAO_IMPLEMENTADO, ("fonte", "camera"))
-    args = main.criar_parser().parse_args(["--fonte", "camera", "--atuador", "sim"])
-    assert main.validar(args) == "O atuador 'sim' só funciona com a fonte 'sim'."
 
 
 def test_opcao_inexistente_e_rejeitada_pelo_argparse():
@@ -86,3 +80,4 @@ def test_simulador_abre_e_roda_sem_janela(monkeypatch):
     monkeypatch.setenv("SDL_AUDIODRIVER", "dummy")
     assert os.environ["SDL_VIDEODRIVER"] == "dummy"
     assert main.main(["--fonte", "sim", "--atuador", "sim", "--quadros", "30"]) == 0
+    assert main.main(["--fonte", "sim", "--atuador", "nenhum", "--quadros", "5"]) == 0

@@ -10,13 +10,20 @@ time:
 loop:
   fps_alvo: 60
 
-camera:                        # usado a partir da Fase 2
+camera:                        # confira com: python -m ferramentas.sondar_camera
   indice: 0                    # TODO conferir no notebook
   backend: dshow               # Windows: dshow | msmf
+  fourcc: MJPG                 # muitas webcams só dão 60 fps em MJPG
   largura: 1280                # TODO medir quais modos dão 60 fps em MJPG
   altura: 720
   fps: 60
-  altura_montagem_cm: null     # TODO medir (regra: no mínimo 200)
+  exposicao: null              # TODO null = automática. DirectShow: log2 dos segundos (-6 = 1/64 s); tecla c na calibração
+  altura_montagem_cm: null     # TODO medir (regra: no mínimo 200); usada na correção de paralaxe
+
+visao:
+  calibracao: calibracao.json  # nesta pasta; gerado por: python -m vss.visao.calibrar
+  corrigir_paralaxe: false     # ligar depois de medir o erro sem correção (CLAUDE.md 5.2)
+  mostrar_overlay: true
 
 serial:                        # usado a partir da Fase 4
   porta: null                  # TODO ex.: COM3

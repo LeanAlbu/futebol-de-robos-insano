@@ -57,6 +57,14 @@ def test_cor_amarela_e_lado_esquerdo(tmp_path):
     assert geral.fps_alvo == 30
 
 
+def test_visao_tem_padrao_e_calibracao_fica_na_pasta_config(tmp_path):
+    geral = carregar_geral(_escrever(tmp_path, "geral.yaml", GERAL_OK.format(cor="azul")))
+    assert geral.visao.corrigir_paralaxe is False
+    assert geral.visao.mostrar_overlay is True
+    assert geral.caminho_calibracao == tmp_path / "calibracao.json"
+    assert geral.camera.fourcc == "MJPG" and geral.camera.exposicao is None
+
+
 def test_cor_invalida_da_erro_claro(tmp_path):
     caminho = _escrever(tmp_path, "geral.yaml", GERAL_OK.format(cor="laranja"))
     with pytest.raises(ErroConfiguracao, match="azul"):

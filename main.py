@@ -20,16 +20,15 @@ from vss.configuracao import ConfigGeral, ErroConfiguracao, carregar
 from vss.fontes.base import Fonte
 from vss.geometria import para_referencia_do_time
 from vss.modelos import ComandoRoda, EstadoMundo, FaseJogo
+from vss.visao.calibracao import ErroCalibracao
+from vss.visao.captura import ErroCamera
 
 log = logging.getLogger("vss")
 
 FONTES = ("sim", "camera", "video")
 ATUADORES = ("sim", "serial", "nenhum")
 NAO_IMPLEMENTADO = {
-    ("fonte", "camera"): "Fase 2",
-    ("fonte", "video"): "Fase 2",
     ("atuador", "serial"): "Fase 4",
-    ("atuador", "nenhum"): "Fase 2",
 }
 INTERVALO_LOG_S = 2.0
 
@@ -47,6 +46,10 @@ def criar_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--quadros", type=int, default=0, help="encerra depois de N quadros (0 = até fechar)"
     )
+    p.add_argument("--video", type=Path, help="arquivo de vídeo para --fonte video")
+    p.add_argument(
+        "--rapido", action="store_true", help="com --fonte video, processa sem esperar o tempo real"
+    )
     return p
 
 
@@ -60,7 +63,11 @@ def validar(args: argparse.Namespace) -> str | None:
                 "Por enquanto use --fonte sim --atuador sim."
             )
     if args.atuador == "sim" and args.fonte != "sim":
-        return "O atuador 'sim' só funciona com a fonte 'sim'."
+        return "O atuador 'sim' só funciona com a fonte 'sim'. Com câmera ou vídeo use --atuador nenhum."
+    if args.fonte == "video" and args.video is None:
+        return "A fonte 'video' precisa do arquivo: --video caminho/do/video.avi"
+    if args.video is not None and args.fonte != "video":
+        return "--video só vale com --fonte video."
     return None
 
 
@@ -129,14 +136,25 @@ def rodar(fonte: Fonte, atuador: Atuador, geral: ConfigGeral, max_quadros: int =
     return quadros
 
 
-def criar_simulacao(geral: ConfigGeral) -> tuple[Fonte, Atuador]:
-    # import aqui para os modos sem simulador não dependerem do pygame
-    from simulador.sessao import SessaoSimulador
-    from vss.atuadores.simulador import AtuadorSimulador
-    from vss.fontes.simulador import FonteSimulador
+def criar_fonte_e_atuador(args: argparse.Namespace, geral: ConfigGeral) -> tuple[Fonte, Atuador]:
+    from vss.atuadores.nenhum import AtuadorNenhum
 
-    sessao = SessaoSimulador(fps=geral.fps_alvo)
-    return FonteSimulador(sessao), AtuadorSimulador(sessao)
+    if args.fonte == "sim":
+        # import aqui para os modos sem simulador não dependerem do pygame
+        from simulador.sessao import SessaoSimulador
+        from vss.atuadores.simulador import AtuadorSimulador
+        from vss.fontes.simulador import FonteSimulador
+
+        sessao = SessaoSimulador(fps=geral.fps_alvo)
+        atuador = AtuadorSimulador(sessao) if args.atuador == "sim" else AtuadorNenhum()
+        return FonteSimulador(sessao), atuador
+    if args.fonte == "camera":
+        from vss.fontes.camera import FonteCamera
+
+        return FonteCamera(geral), AtuadorNenhum()
+    from vss.fontes.video import FonteVideo
+
+    return FonteVideo(geral, args.video, tempo_real=not args.rapido), AtuadorNenhum()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -159,8 +177,12 @@ def main(argv: list[str] | None = None) -> int:
         "direita" if geral.atacando_para_direita else "esquerda",
         geral.papeis,
     )
-    fonte, atuador = criar_simulacao(geral)
-    quadros = rodar(fonte, atuador, geral, args.quadros)
+    fonte, atuador = criar_fonte_e_atuador(args, geral)
+    try:
+        quadros = rodar(fonte, atuador, geral, args.quadros)
+    except (ErroCalibracao, ErroCamera) as e:
+        print(f"Erro: {e}", file=sys.stderr)
+        return 2
     log.info("encerrado depois de %d quadros", quadros)
     return 0
 

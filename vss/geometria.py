@@ -166,6 +166,24 @@ def rpm_para_cm_s(rpm: float, diametro_cm: float) -> float:
     return rpm * math.pi * diametro_cm / 60.0
 
 
+# --- paralaxe ------------------------------------------------------------------
+
+
+def corrigir_paralaxe(
+    p: Ponto, abaixo_camera: Ponto, altura_camera_cm: float, altura_objeto_cm: float
+) -> Ponto:
+    """Corrige a posição de um objeto alto vista pela homografia do chão.
+
+    A homografia projeta o topo do objeto no chão mais longe do centro do que
+    ele está. ``abaixo_camera`` é o ponto do chão logo abaixo da câmera.
+    """
+    if altura_camera_cm <= altura_objeto_cm:
+        raise ValueError("a câmera precisa estar acima do objeto")
+    k = (altura_camera_cm - altura_objeto_cm) / altura_camera_cm
+    cx, cy = abaixo_camera
+    return (cx + (p[0] - cx) * k, cy + (p[1] - cy) * k)
+
+
 # --- regiões do campo --------------------------------------------------------
 
 

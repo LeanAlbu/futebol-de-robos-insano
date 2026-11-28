@@ -12,7 +12,7 @@ Este arquivo é a fonte de contexto do projeto. Leia inteiro antes de qualquer t
 
 **Eletrônica:** peças definidas (ver seção 2), montagem em andamento. Firmware: nada.
 
-**Software autônomo:** Fase 0 concluída em 28/11/2026: estrutura de pastas, `vss/modelos.py`, `vss/geometria.py`, configs e `main.py` rodando o simulador com o jogo em PARADO (comandos zero). Ainda não há visão, controle, estratégia nem firmware.
+**Software autônomo:** Fase 0 concluída em 28/11/2026: estrutura de pastas, `vss/modelos.py`, `vss/geometria.py`, configs e `main.py` rodando o simulador com o jogo em PARADO (comandos zero). Fase 2 (visão da bola) implementada e testada com imagens e vídeo sintéticos em 28/11/2026; **falta o aceite no campo real** (calibrar e rodar `ferramentas/medir_bola.py`). Ainda não há robôs na visão, controle, estratégia nem firmware.
 
 O simulador manual original foi movido para `simulador/` (imports relativos; roda com `python -m simulador.game`):
 
@@ -106,12 +106,15 @@ projeto/
 │   ├── jogo.py              # máquina de estados do jogo
 │   ├── fontes/
 │   │   ├── base.py          # interface Fonte
+│   │   ├── visao.py         # base comum de câmera e vídeo (visão + overlay)
 │   │   ├── camera.py        # FonteCamera (captura + visão)
 │   │   ├── video.py         # FonteVideo (arquivo gravado, para desenvolver sem campo)
 │   │   └── simulador.py     # FonteSimulador
 │   ├── visao/
 │   │   ├── captura.py       # thread que guarda só o último frame
-│   │   ├── calibrar.py      # ferramenta: cantos do campo + trackbars HSV
+│   │   ├── calibracao.py    # homografia, máscara do campo, faixas HSV, JSON
+│   │   ├── calibrar.py      # ferramenta: pontos do campo + trackbars HSV
+│   │   ├── processador.py   # quadro -> detecção -> Kalman -> EstadoBola
 │   │   ├── segmentacao.py   # máscaras HSV + morfologia
 │   │   ├── detector.py      # bola, robôs aliados (pose + id), adversários
 │   │   ├── rastreador.py    # Kalman da bola, suavização dos robôs
@@ -128,6 +131,7 @@ projeto/
 │   └── atuadores/
 │       ├── base.py          # interface Atuador
 │       ├── serial_base.py   # AtuadorSerial (protocolo da seção 7)
+│       ├── nenhum.py        # descarta os comandos (visão sem robô)
 │       └── simulador.py     # AtuadorSimulador
 ├── simulador/               # simulador manual antigo (python -m simulador.game) + sessao.py usada pelo main.py; adaptado na Fase 1
 ├── firmware/
@@ -135,7 +139,9 @@ projeto/
 │   └── base/base.ino
 ├── ferramentas/
 │   ├── teste_motores.py     # sequências fixas, sem visão, para validar firmware
-│   ├── gravar_video.py
+│   ├── sondar_camera.py     # lista câmeras e mede o fps real de cada modo
+│   ├── gravar_video.py      # .avi MJPG + .csv com o instante de cada quadro
+│   ├── medir_bola.py        # erro da bola nas marcas pintadas (aceite da Fase 2)
 │   └── metricas.py          # fps, latência, erro de posição, taxa de detecção
 └── tests/                   # pytest
 ```
@@ -187,9 +193,11 @@ Visão clássica com OpenCV. **Não usar deep learning:** o ambiente é controla
 - Desligar exposição automática, balanço de branco e foco automático. Isso varia por backend (V4L2 no Linux, DirectShow/MSMF no Windows): implementar em modo "melhor esforço" e logar quais propriedades a câmera aceitou
 - Captura numa thread separada que guarda só o último frame, para não acumular buffer e latência
 - Medir e mostrar fps de captura e de processamento
+- **Windows:** `cv2.waitKey(1)` bloqueia ~15,6 ms (resolução do timer) e sozinho limita o loop a 60 fps. Na janela do jogo usar `cv2.pollKey()`, e atualizar a janela de debug a no máximo 30 Hz (repintar 1280 × 720 custa ~6 ms)
+- Medido em 28/11/2026 no notebook, com quadro sintético: visão da bola 1,0 ms em 640 × 480, 2,9 ms em 1280 × 720, 7,0 ms em 1920 × 1080
 
 ### 5.2 Calibração (ferramenta `vss/visao/calibrar.py`)
-1. **Campo:** o usuário clica nos 4 cantos internos da área de jogo (sem os gols). Gera a homografia pixel → cm com `cv2.getPerspectiveTransform` e uma máscara do polígono do campo (incluindo os gols) para ignorar o resto da imagem. Salva em `config/calibracao.json`
+1. **Campo:** os 4 cantos da área de jogo ficam escondidos pelos triângulos de 7 cm, então o usuário clica em até 10 pontos físicos na base das paredes (`PONTOS_REFERENCIA` em `vss/visao/calibracao.py`): pontas dos triângulos nas paredes de cima e de baixo (±68, ±65), linha central nas paredes (0, ±65) e cantos das bocas dos gols (±75, ±20). Pode pular pontos; com 4 usa `cv2.getPerspectiveTransform`, com mais usa `cv2.findHomography` por mínimos quadrados e mostra o erro de reprojeção de cada ponto. Gera também a máscara do polígono do campo (incluindo os gols). Salva em `config/calibracao.json`. As marcas pintadas (centro, cruzes, círculos) ficam de fora da calibração para medir o erro de forma independente (`ferramentas/medir_bola.py`)
 2. **Cores:** trackbars HSV com preview da máscara ao vivo, uma faixa por cor: laranja (bola), azul, amarelo, e as cores de ID. Cuidado com o wrap do Hue no vermelho/laranja. Salvar e carregar do JSON. A calibração vai ser refeita no local da apresentação
 3. **Opcional:** correção de distorção da lente com tabuleiro de xadrez (`cv2.calibrateCamera`), se a lente grande angular curvar as linhas do campo
 
@@ -367,7 +375,7 @@ Respostas recebidas em 28/11/2026. `[x]` = respondido. `[ ]` = em aberto, com o 
 - [x] Distância entre as rodas: **7 cm** (falta confirmar como foi medida, ver abaixo)
 
 **Respondido em parte**
-- [ ] *[Fase 2]* Câmera: **Intelbras WCI 1080p**. Pela ficha da Intelbras, 1080p a 60 fps; a variante "WCI 1080p Lite" é 30 fps. Lojas informam ângulo de 70,6° (não está na ficha oficial). Falta: confirmar que não é a Lite, medir o fps real em MJPG no notebook (1280 × 720 e 1920 × 1080), altura de montagem e se o campo inteiro (≈ 180 × 135 com paredes) cabe na imagem
+- [ ] *[Fase 2]* Câmera: **Intelbras WCI 1080p**. Pela ficha da Intelbras, 1080p a 60 fps; a variante "WCI 1080p Lite" é 30 fps. Lojas informam ângulo de 70,6° (não está na ficha oficial). Falta: confirmar que não é a Lite, medir o fps real em MJPG no notebook (1280 × 720 e 1920 × 1080), altura de montagem e se o campo inteiro (≈ 180 × 135 com paredes) cabe na imagem. Em 28/11/2026 a Intelbras **não estava conectada**: `ferramentas/sondar_camera.py` achou o índice 0 = "Integrated Camera" (YUY2, ~9 fps naquela luz) e o índice 1 = "OBS Virtual Camera" (NV12, câmera virtual). Ligada a Intelbras, o índice dela provavelmente muda: rodar o sondar de novo
 - [ ] *[Fase 4]* Pinos do ESP32-C3 no TB6612: a equipe indicou `docs/projeto_construcao_vss.pdf`, mas o PDF só diz "3 pinos (GPIO)" por motor, **sem os números**. O que o PDF diz: VCC e STBY do TB6612 vão no 3V3 (STBY não usa GPIO); motor A = esquerdo, motor B = direito. Faltam os GPIOs de PWMA, AIN1, AIN2, PWMB, BIN1, BIN2
 - [ ] *[Fase 1, valor exato na Fase 5]* Rodas: a equipe disse "um pouco menos de 4 cm" de diâmetro; o PDF diz roda Ø 34 mm com o-ring de 2 mm. Medir com paquímetro o diâmetro externo com o pneu. Confirmar se os 7 cm entre rodas são de centro a centro da banda de rodagem (é o `L` da cinemática)
 - [ ] *[antes da Fase 1]* Prazo e avaliação: o que exatamente é apresentado e avaliado em 29/11 (jogo autônomo no campo real, demonstração da visão, relatório)? Peso da parte de visão?

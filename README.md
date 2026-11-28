@@ -24,16 +24,54 @@ venv direto, por exemplo `.\.venv\Scripts\python.exe main.py`.
 python main.py --fonte sim --atuador sim
 ```
 
-ESC ou fechar a janela encerra. Na Fase 0 a janela mostra o campo antigo, o jogo fica
-em PARADO e todos os comandos de roda são zero; os tempos de cada etapa do loop
-aparecem no terminal a cada 2 s.
+ESC ou fechar a janela encerra. A janela do simulador ainda mostra o campo antigo
+(o simulador é adaptado na Fase 1), o jogo fica em PARADO e todos os comandos de roda
+são zero; os tempos de cada etapa do loop aparecem no terminal a cada 2 s.
 
 | Opção | Valores | Situação |
 |---|---|---|
-| `--fonte` | `sim`, `camera`, `video` | só `sim` (câmera e vídeo na Fase 2) |
-| `--atuador` | `sim`, `serial`, `nenhum` | só `sim` (serial na Fase 4) |
+| `--fonte` | `sim`, `camera`, `video` | todas funcionam |
+| `--atuador` | `sim`, `serial`, `nenhum` | `sim` (só com `--fonte sim`) e `nenhum`; serial na Fase 4 |
 | `--config` | pasta | padrão `config/` |
 | `--quadros` | N | encerra depois de N quadros (0 = até fechar) |
+| `--video` | arquivo | vídeo para `--fonte video` |
+| `--rapido` | | com vídeo, processa sem esperar o tempo real |
+
+## Visão no campo (Fase 2)
+
+Na ordem, com a câmera ligada no notebook:
+
+1. Descobrir o índice da câmera e quais modos dão 60 fps, e preencher `camera` em
+   `config/geral.yaml`:
+   ```powershell
+   python -m ferramentas.sondar_camera
+   ```
+2. Calibrar: clicar nos pontos pedidos (base das paredes, pontas dos triângulos dos
+   cantos, bocas dos gols) e depois clicar na bola para a faixa laranja. `s` salva em
+   `config/calibracao.json`. Refazer no local da apresentação; se só a luz mudou,
+   use `--so-cores`:
+   ```powershell
+   python -m vss.visao.calibrar
+   ```
+3. Ver a bola em cm, ao vivo. Clicar na imagem mostra a posição do ponto em cm; `m`
+   mostra a máscara:
+   ```powershell
+   python main.py --fonte camera --atuador nenhum
+   ```
+4. Medir o erro (aceite da Fase 2: < 1,5 cm). Coloque a bola em cada marca pintada e
+   aperte espaço; a tabela vai para `medicoes/`:
+   ```powershell
+   python -m ferramentas.medir_bola
+   ```
+5. Gravar vídeo do campo para trabalhar sem ele (vai para `gravacoes/`, fora do git):
+   ```powershell
+   python -m ferramentas.gravar_video --segundos 60
+   ```
+   ```powershell
+   python main.py --fonte video --video gravacoes\campo_AAAAMMDD_HHMMSS.avi --atuador nenhum
+   ```
+
+As ferramentas de calibração e medição também aceitam `--video arquivo.avi`.
 
 O `main.py` não tem nenhum controle manual de robô (regra da competição).
 
@@ -67,9 +105,11 @@ vss/
   modelos.py       EstadoMundo, EstadoRobo, EstadoBola, ComandoRoda, estado do jogo
   geometria.py     campo oficial, ângulos, lado de ataque, cm <-> pixel de desenho
   configuracao.py  leitura e validação dos YAML
-  fontes/          interface Fonte + simulador
-  atuadores/       interface Atuador + simulador
+  visao/           captura, calibração, segmentação HSV, detector, Kalman, overlay
+  fontes/          interface Fonte + simulador, câmera e vídeo
+  atuadores/       interface Atuador + simulador e nenhum
 simulador/         simulador pygame (antigo, manual) + sessao.py usada pelo main.py
-tests/             pytest
+ferramentas/       sondar_camera, gravar_video, medir_bola
+tests/             pytest (inclui imagens e vídeo sintéticos)
 docs/              regras, projeto de construção, artigo de referência
 ```

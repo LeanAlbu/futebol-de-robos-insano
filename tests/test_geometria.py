@@ -6,6 +6,7 @@ from vss.geometria import (
     CAMPO,
     angulo_para,
     cm_para_px,
+    corrigir_paralaxe,
     diferenca_angular,
     distancia,
     espelhar_angulo,
@@ -165,6 +166,15 @@ def test_y_do_campo_para_cima_vira_y_da_tela_para_baixo():
 def test_cm_px_ida_e_volta(p):
     u, v = cm_para_px(p, ESCALA, ORIGEM)
     assert px_para_cm((u, v), ESCALA, ORIGEM) == pytest.approx(p, abs=0.5 / ESCALA)
+
+
+def test_paralaxe():
+    # objeto a 7,5 cm de altura, câmera a 200 cm: 100 cm do centro viram 96,25
+    assert corrigir_paralaxe((100.0, 0.0), (0.0, 0.0), 200.0, 7.5) == pytest.approx((96.25, 0.0))
+    assert corrigir_paralaxe((5.0, 3.0), (5.0, 3.0), 200.0, 7.5) == pytest.approx((5.0, 3.0))
+    assert corrigir_paralaxe((10.0, 10.0), (2.0, -2.0), 250.0, 0.0) == pytest.approx((10.0, 10.0))
+    with pytest.raises(ValueError):
+        corrigir_paralaxe((1.0, 1.0), (0.0, 0.0), 5.0, 7.5)
 
 
 def test_rpm_para_cm_s():
