@@ -4,7 +4,7 @@ import math
 
 import pygame
 
-from config import (
+from .config import (
     ALTURA,
     AMARELO_FRENTE,
     AZUL_ROBO,

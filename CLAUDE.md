@@ -12,16 +12,18 @@ Este arquivo é a fonte de contexto do projeto. Leia inteiro antes de qualquer t
 
 **Eletrônica:** peças definidas (ver seção 2), montagem em andamento. Firmware: nada.
 
-**Software autônomo: nada.** Existe só um simulador em pygame, controlado pelo teclado:
+**Software autônomo:** Fase 0 concluída em 28/11/2026: estrutura de pastas, `vss/modelos.py`, `vss/geometria.py`, configs e `main.py` rodando o simulador com o jogo em PARADO (comandos zero). Ainda não há visão, controle, estratégia nem firmware.
+
+O simulador manual original foi movido para `simulador/` (imports relativos; roda com `python -m simulador.game`):
 
 | Arquivo | O que faz | Problemas conhecidos |
 |---|---|---|
-| `config.py` | Tela 900 × 600 px e cores | Tudo em pixel, precisa ir para cm |
-| `campo.py` | Desenha campo, áreas e gols | Medidas não são as oficiais |
-| `bola.py` | Bola com atrito 0,985/frame e quique 0,8 | Quica na boca do gol (`margem = 40 + raio` nas 4 paredes), então gol é impossível |
-| `robo.py` | Robô circular com ângulo + velocidade, setas/WASD | Modelo "girar + andar", precisa receber velocidade de cada roda (vE, vD). Robô real é quadrado |
-| `colisoes.py` | Robô empurra a bola; espaço chuta com força 14 | **O robô real não tem chutador.** Remover o chute. A bola sai pela normal mesmo com o robô de ré ou de lado |
-| `game.py` | Loop do pygame a 60 FPS, tecla R reseta | Sem placar, sem detecção de gol |
+| `simulador/config.py` | Tela 900 × 600 px e cores | Tudo em pixel, precisa ir para cm. Campo verde com linhas brancas (o real é preto) |
+| `simulador/campo.py` | Desenha campo, áreas e gols | Medidas não são as oficiais: 820 × 520 px (proporção 1,58 contra 1,15), sem triângulos dos cantos nem arco da área |
+| `simulador/bola.py` | Bola com atrito 0,985/frame e quique 0,8 | Quica na boca do gol (`margem = 40 + raio` nas 4 paredes), então gol é impossível. Física por frame, não por segundo (se o FPS cai, tudo fica lento). Zera `vx` e `vy` separadamente abaixo de 0,05, o que entorta o fim da trajetória |
+| `simulador/robo.py` | Robô circular com ângulo + velocidade, setas/WASD | Modelo "girar + andar", precisa receber velocidade de cada roda (vE, vD). Robô real é quadrado. Ângulo em graus e, como o y da tela cresce para baixo, cresce no sentido horário (oposto da seção 4.1) |
+| `simulador/colisoes.py` | Robô empurra a bola; espaço chuta com força 14 | **O robô real não tem chutador.** Remover o chute. A bola sai pela normal mesmo com o robô de ré ou de lado. O contato sobrescreve a velocidade da bola: bola rápida batendo em robô parado sai a 2,5 px/frame, sem rebater. O fator 1,4 faz todo toque virar um mini-chute |
+| `simulador/game.py` | Loop do pygame a 60 FPS, tecla R reseta | Sem placar, sem detecção de gol. Um robô só, sem colisão entre robôs |
 
 O simulador vale como bancada de testes da estratégia, desde que adaptado (Fase 1).
 
@@ -35,15 +37,16 @@ O simulador vale como bancada de testes da estratégia, desde que adaptado (Fase
 - Motores: N20 6 V sem encoder. **Robôs 1 e 2 (defesa): 500 rpm. Robôs 3 e 4 (ataque e reserva): 1000 rpm.** Os dois motores de um mesmo robô são iguais
 - Limite de PWM no firmware: ~80% (motor de 6 V em bateria de 7,4 V). Nos robôs de 1000 rpm, limite normal de ~50% para andarem igual aos de 500 rpm; o atacante pode passar disso na corrida até a bola
 - Bateria LiPo 2S 7,4 V (~300 mAh), step-down MP1482 para 5 V no ESP32
-- Rodas Ø 34 mm, tração diferencial, dois apoios deslizantes
+- Rodas Ø 34 mm segundo o PDF (a equipe disse "um pouco menos de 4 cm" com o pneu: medir), distância entre rodas 7 cm (confirmar se é de centro a centro), tração diferencial, dois apoios deslizantes
+- Ligação do TB6612 (PDF): VCC e STBY no 3V3 do ESP32 (STBY não usa GPIO). Números dos GPIOs de PWMA/AIN1/AIN2/PWMB/BIN1/BIN2: **não estão no PDF, a confirmar**
 - Sem encoder e sem chutador
 - Etiqueta de topo 80 × 80 mm presa com velcro (layout na seção 5.4)
 
 **Base:** 1 ESP32-C3 SuperMini ligado na USB do notebook. Recebe comandos pela serial e repassa por ESP-NOW para os robôs.
 
-**Câmera:** USB, alvo de 60 fps, a ≥ 2 m de altura sobre o meio de campo. Modelo exato: **a confirmar**.
+**Câmera:** USB, alvo de 60 fps, a ≥ 2 m de altura sobre o meio de campo. Modelo: **Intelbras WCI 1080p** (60 fps pela ficha; a variante "Lite" é 30 fps, confirmar qual é). Lojas informam 70,6° de ângulo: se for diagonal, a 2 m cobre ≈ 2,47 × 1,39 m e o lado de 135 cm do campo cabe com pouca folga. Preferir ≈ 2,3 m.
 
-**Computador:** um notebook (regra: um único computador por equipe).
+**Computador:** um notebook com **Windows** e Python 3.12.5 (regra: um único computador por equipe).
 
 **Atenção, chassi laranja:** o chassi e as rodas foram impressos em PLA laranja, a mesma cor da bola. De cima a etiqueta cobre o topo, mas com lente grande angular as laterais dos robôs perto das bordas da imagem aparecem e geram falsos positivos de bola. A visão precisa tratar isso (seção 5.3). A equipe também deve cobrir as laterais com fita/tinta preta fosca ou imprimir os próximos em outra cor.
 
@@ -54,7 +57,7 @@ O simulador vale como bancada de testes da estratégia, desde que adaptado (Fase
 Fonte: Regras IEEE VSSS Série B 2021 (em `docs/`). O documento de construção da equipe cita a Série A 2023. Em caso de dúvida, pergunte qual vale.
 
 **Campo e bola**
-- Área de jogo 150 × 130 cm, preta fosca, paredes de 5 cm de altura
+- Área de jogo 150 × 130 cm, preta fosca, paredes de 5 cm de altura × 2,5 de espessura. Série B 2021: topo das paredes preto e **face interna branca** (o projeto de construção diz que o texto da Série A 2023 pede preta: confirmar). Com a grande angular a face interna aparece nas bordas da imagem
 - Gol: 40 de largura × 10 de profundidade, **fora** dos 150 cm, sem trave
 - Área do gol: retângulo 70 × 15 na frente do gol + arco de 20 (na linha da área) × 5 (para fora)
 - Círculo central r = 20. Triângulos 7 × 7 nos 4 cantos
@@ -64,8 +67,8 @@ Fonte: Regras IEEE VSSS Série B 2021 (em `docs/`). O documento de construção 
 - Gol vale quando a bola cruza a linha do gol **inteira**
 
 **Robôs**
-- Até 3 por time; o robô dentro da própria área é o goleiro (papel dinâmico)
-- Topo: cor do time (azul ou amarelo, **muda a cada partida**, então tem que ser configurável sem mexer em código), no máximo mais 2 cores além de preto e da cor do time, **proibido laranja, branco e cinza**. A região da cor do time precisa conter um quadrado de 3,5 cm
+- Até 3 por time; o robô dentro da própria área é o goleiro (papel dinâmico). **Na apresentação: 2 × 2**, cada time com 1 goleiro e 1 jogador de linha
+- Topo: cor do time (azul ou amarelo, **muda a cada partida**, então tem que ser configurável sem mexer em código), no máximo mais 2 cores além de preto e da cor do time, **proibido laranja, branco e cinza**, e nada da cor do time adversário. A região da cor do time precisa conter um quadrado de 3,5 cm ou um círculo de 4 cm
 - Nenhum robô além do goleiro pode cobrir mais de 30% da bola
 
 **Controle**
@@ -73,12 +76,13 @@ Fonte: Regras IEEE VSSS Série B 2021 (em `docs/`). O documento de construção 
 - O operador pode mandar comandos de estado (parar, posicionar, iniciar) só com autorização do juiz. No software isso vira troca de estado de jogo, nunca comando de movimento manual
 
 **Faltas e bolas paradas que a estratégia precisa respeitar**
-- Mais de 1 robô na própria área com a bola na área → pênalti contra
-- Mais de 1 robô na área adversária participando da jogada → tiro de meta contra
+- Mais de 1 robô na própria área com a bola na área → pênalti contra. Na defesa, o robô só conta como dentro da área se **mais de 50%** dele estiver dentro
+- Mais de 1 robô na área adversária participando da jogada → tiro de meta contra. No ataque, basta **qualquer parte** do robô dentro da área
 - Goleiro com a bola sem disputa: tem que tirar da área em até 10 s
 - Reter a bola (nenhum outro robô consegue mover) → falta
 - Bolas paradas: início/reinício, tiro livre, pênalti, tiro de meta, bola livre (impasse de 10 s fora das áreas). Mover antes do apito = saída falsa
 - Os times trocam de lado no intervalo, então o lado de ataque é configurável
+- Partida: 2 tempos de 5 min, intervalo de 10. Empurrar o adversário é permitido se a bola estiver entre os dois. No pênalti, um lado do goleiro tem que encostar na linha do gol
 
 ---
 
@@ -98,6 +102,7 @@ projeto/
 ├── vss/
 │   ├── modelos.py           # dataclasses do estado do mundo e comandos
 │   ├── geometria.py         # normalizar ângulo, espelhar lado, distâncias, campo oficial
+│   ├── configuracao.py      # leitura e validação dos YAML
 │   ├── jogo.py              # máquina de estados do jogo
 │   ├── fontes/
 │   │   ├── base.py          # interface Fonte
@@ -124,7 +129,7 @@ projeto/
 │       ├── base.py          # interface Atuador
 │       ├── serial_base.py   # AtuadorSerial (protocolo da seção 7)
 │       └── simulador.py     # AtuadorSimulador
-├── simulador/               # código pygame atual, adaptado (Fase 1)
+├── simulador/               # simulador manual antigo (python -m simulador.game) + sessao.py usada pelo main.py; adaptado na Fase 1
 ├── firmware/
 │   ├── robo/robo.ino
 │   └── base/base.ino
@@ -141,7 +146,7 @@ projeto/
 - Unidades internas: cm, rad, segundos. Conversão para pixel só na visão e no desenho
 - Sistema do campo: origem no centro, **x positivo na direção do gol adversário** (+75), y positivo para cima (+65). Ângulo anti-horário a partir de +x, normalizado em (-π, π]
 - A imagem tem y para baixo: isso fica resolvido dentro da homografia, nunca espalhado pelo código
-- Lado de ataque: uma flag `atacando_para_direita` em `geral.yaml`. A entrada (visão) e a saída (comandos) são espelhadas uma vez; a estratégia sempre pensa como se atacasse para +x
+- Lado de ataque: uma flag `atacando_para_direita` em `geral.yaml` (direita da imagem da câmera). Quando é `false`, o estado é girado 180° em torno do centro uma vez (`geometria.para_referencia_do_time`); a estratégia sempre pensa como se atacasse para +x. A rotação (e não um reflexo) preserva frente e esquerda/direita do robô, então os comandos de roda voltam sem conversão nenhuma
 - Comandos de roda normalizados em [-1, 1]. A conversão para PWM e os limites por robô ficam na calibração do robô
 
 ### 4.2 Modelos (esboço)
@@ -352,12 +357,24 @@ Paralelismo possível na equipe: Fases 2–3 (visão) andam com a câmera mesmo 
 
 ## 12. A confirmar com a equipe
 
-- [ ] Modelo da câmera, resolução e fps reais, altura de montagem
-- [ ] Campo: oficial 150 × 130 montado ou campo menor/improvisado para a apresentação?
-- [ ] Pinos do ESP32-C3 ligados ao TB6612 (PWMA, AIN1, AIN2, PWMB, BIN1, BIN2)
-- [ ] Distância entre as rodas medida
-- [ ] Cores de ID disponíveis para as etiquetas e layout final
-- [ ] Quantos robôs vão estar prontos e se haverá adversário na apresentação
-- [ ] Qual versão das regras vale (Série B 2021 ou Série A 2023) e regras extras do professor
-- [ ] Prazo de entrega e critérios de avaliação (peso da parte de visão no relatório)
-- [ ] Sistema operacional do notebook (muda o backend da câmera)
+Respostas recebidas em 28/11/2026. `[x]` = respondido. `[ ]` = em aberto, com o que ainda falta. A etiqueta diz quando a resposta passa a ser necessária.
+
+**Respondido**
+- [x] Sistema operacional do notebook: **Windows** (câmera por DirectShow/MSMF). Python **3.12.5**
+- [x] Campo da apresentação: **oficial, 150 × 130 cm**
+- [x] Robôs na apresentação: **2 contra 2**, cada time com 1 goleiro e 1 jogador de linha (sem zagueiro). O goleiro anda de lado na frente do gol seguindo a bola; o atacante conduz a bola até o gol adversário
+- [x] Prazo de entrega: **29/11/2026** (um dia depois das respostas)
+- [x] Distância entre as rodas: **7 cm** (falta confirmar como foi medida, ver abaixo)
+
+**Respondido em parte**
+- [ ] *[Fase 2]* Câmera: **Intelbras WCI 1080p**. Pela ficha da Intelbras, 1080p a 60 fps; a variante "WCI 1080p Lite" é 30 fps. Lojas informam ângulo de 70,6° (não está na ficha oficial). Falta: confirmar que não é a Lite, medir o fps real em MJPG no notebook (1280 × 720 e 1920 × 1080), altura de montagem e se o campo inteiro (≈ 180 × 135 com paredes) cabe na imagem
+- [ ] *[Fase 4]* Pinos do ESP32-C3 no TB6612: a equipe indicou `docs/projeto_construcao_vss.pdf`, mas o PDF só diz "3 pinos (GPIO)" por motor, **sem os números**. O que o PDF diz: VCC e STBY do TB6612 vão no 3V3 (STBY não usa GPIO); motor A = esquerdo, motor B = direito. Faltam os GPIOs de PWMA, AIN1, AIN2, PWMB, BIN1, BIN2
+- [ ] *[Fase 1, valor exato na Fase 5]* Rodas: a equipe disse "um pouco menos de 4 cm" de diâmetro; o PDF diz roda Ø 34 mm com o-ring de 2 mm. Medir com paquímetro o diâmetro externo com o pneu. Confirmar se os 7 cm entre rodas são de centro a centro da banda de rodagem (é o `L` da cinemática)
+- [ ] *[antes da Fase 1]* Prazo e avaliação: o que exatamente é apresentado e avaliado em 29/11 (jogo autônomo no campo real, demonstração da visão, relatório)? Peso da parte de visão?
+
+**Em aberto**
+- [ ] *[antes da Fase 1]* Adversário do 2 × 2: são os 4 robôs da equipe divididos em dois times (o software controla azul e amarelo ao mesmo tempo, com uma câmera só) ou outra equipe com sistema próprio?
+- [ ] *[antes da Fase 1]* Quais robôs jogam no nosso time. Sugestão: robô 1 (500 rpm) no gol e robô 3 (1000 rpm) na linha
+- [ ] *[Fase 3]* Cores de ID disponíveis e layout final das etiquetas (com 2 robôs por time bastam 2 combinações)
+- [ ] *[Fase 2]* Cor da face interna das paredes: branca (texto e figura da Série B 2021) ou preta (texto da Série A 2023, segundo o projeto de construção)?
+- [ ] *[Fase 7]* Versão das regras (Série B 2021 ou Série A 2023) e regras extras do professor para o 2 × 2

@@ -2,7 +2,7 @@
 
 import pygame
 
-from config import ALTURA, LARGURA, LARANJA_BOLA, PRETO
+from .config import ALTURA, LARGURA, LARANJA_BOLA, PRETO
 
 
 class Bola:

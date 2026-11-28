@@ -1,0 +1,17 @@
+# Um bloco por robô. "padrao" vale para todos, a menos que o robô sobrescreva.
+# Valores com TODO precisam ser medidos; não invente.
+
+padrao:
+  diametro_roda_cm: 3.4        # TODO medir com o pneu (PDF: 34 mm; equipe: "um pouco menos de 4 cm")
+  distancia_rodas_cm: 7.0      # medida da equipe; TODO confirmar se é de centro a centro das rodas
+  zona_morta: null             # TODO PWM mínimo que gira a roda, em [0, 1] (Fase 4)
+  inverter_esquerdo: false     # TODO conferir na bancada (Fase 4)
+  inverter_direito: false
+  offset_angulo_graus: 0.0     # TODO calibrar com a visão (Fase 3)
+  etiqueta: [null, null]       # TODO cores de ID [esquerda, direita] (Fase 3)
+
+robos:
+  1: {rpm: 500,  limite_pwm: 0.80}                             # defesa
+  2: {rpm: 500,  limite_pwm: 0.80}                             # defesa
+  3: {rpm: 1000, limite_pwm: 0.50, limite_pwm_corrida: 0.80}   # ataque
+  4: {rpm: 1000, limite_pwm: 0.50, limite_pwm_corrida: 0.80}   # reserva

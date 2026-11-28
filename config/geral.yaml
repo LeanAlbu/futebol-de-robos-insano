@@ -1,0 +1,23 @@
+# Configuração da partida. Muda de jogo para jogo: edite aqui, nunca no código.
+
+time:
+  cor: azul                    # azul | amarelo (sorteio antes de cada partida)
+  atacando_para_direita: true  # direita da imagem da câmera / da tela do simulador; troca no intervalo
+  papeis:                      # id do robô: papel
+    1: goleiro                 # TODO confirmar quais robôs jogam (CLAUDE.md seção 12)
+    3: atacante
+
+loop:
+  fps_alvo: 60
+
+camera:                        # usado a partir da Fase 2
+  indice: 0                    # TODO conferir no notebook
+  backend: dshow               # Windows: dshow | msmf
+  largura: 1280                # TODO medir quais modos dão 60 fps em MJPG
+  altura: 720
+  fps: 60
+  altura_montagem_cm: null     # TODO medir (regra: no mínimo 200)
+
+serial:                        # usado a partir da Fase 4
+  porta: null                  # TODO ex.: COM3
+  baud: 115200

@@ -2,7 +2,7 @@
 
 import pygame
 
-from config import ALTURA, BRANCO, LARGURA, VERDE_ESCURO, VERDE_GRAMA
+from .config import ALTURA, BRANCO, LARGURA, VERDE_ESCURO, VERDE_GRAMA
 
 
 def desenhar_campo(tela):

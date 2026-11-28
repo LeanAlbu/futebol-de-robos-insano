@@ -2,11 +2,11 @@
 
 import pygame
 
-from bola import Bola
-from campo import desenhar_campo
-from colisoes import verificar_colisao_e_chute
-from config import ALTURA, BRANCO, LARGURA
-from robo import Robo
+from .bola import Bola
+from .campo import desenhar_campo
+from .colisoes import verificar_colisao_e_chute
+from .config import ALTURA, BRANCO, LARGURA
+from .robo import Robo
 
 
 def main():
