@@ -74,7 +74,8 @@ class ConfigRobo:
     inverter_esquerdo: bool = False
     inverter_direito: bool = False
     offset_angulo_graus: float = 0.0
-    etiqueta: tuple[str | None, str | None] = (None, None)
+    etiqueta: tuple[str | None, str | None] = (None, None)  # cores de ID (esquerda, direita)
+    altura_etiqueta_cm: float | None = None  # usada só na correção de paralaxe
 
 
 def _ler_yaml(caminho: Path) -> dict[str, Any]:

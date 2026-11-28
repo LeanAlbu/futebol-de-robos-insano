@@ -21,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
-from vss.configuracao import carregar_geral
+from vss.configuracao import carregar
 from vss.fontes.camera import FonteCamera
 from vss.fontes.video import FonteVideo
 from vss.fontes.visao import FonteComVisao
@@ -57,9 +57,10 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
-    geral = carregar_geral(args.config / "geral.yaml")
+    geral, robos = carregar(args.config)
     geral = replace(geral, visao=replace(geral.visao, mostrar_overlay=True))
-    fonte: FonteComVisao = FonteVideo(geral, args.video) if args.video else FonteCamera(geral)
+    # com os robôs ligados, a lateral laranja do chassi não vira bola durante a medição
+    fonte: FonteComVisao = FonteVideo(geral, args.video, robos=robos) if args.video else FonteCamera(geral, robos)
     lista = marcas()
     resultados: list[dict] = []
     fps: list[float] = []

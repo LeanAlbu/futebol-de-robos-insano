@@ -3,11 +3,14 @@
     python -m vss.visao.calibrar                        # câmera de config/geral.yaml
     python -m vss.visao.calibrar --video gravacoes/x.avi
     python -m vss.visao.calibrar --so-cores             # mantém os pontos já salvos
+    python -m vss.visao.calibrar --so-cores --cores verde,rosa
 
 Etapa 1, pontos: clique em cada ponto pedido, na base da parede (no chão).
     n pula o ponto, z desfaz, p congela a imagem, Enter conclui (mínimo 4).
-Etapa 2, cores: 1 laranja, 2 azul, 3 amarelo. Clique num pixel da cor para
-    centralizar a faixa e ajuste fino nas barras da janela HSV.
+Etapa 2, cores: teclas 1 a 9 escolhem a cor (laranja, azul, amarelo e as
+    cores de ID das etiquetas em robos.yaml; --cores acrescenta outras). Clique
+    num pixel da cor para centralizar a faixa e ajuste fino nas barras da janela
+    HSV. Com o time e as cores de ID calibrados, os robôs aparecem com ID e seta.
     H mín > H máx = faixa que passa pelo vermelho. v alterna imagem/máscara.
 Sempre: s salva, c abre os ajustes da câmera (DirectShow), Esc sai.
 
@@ -25,12 +28,14 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from vss.configuracao import ConfigGeral, carregar_geral
+from vss.configuracao import ConfigGeral, ConfigRobo, ErroConfiguracao, carregar_geral, carregar_robos
 from vss.geometria import Ponto
 from vss.visao.calibracao import PONTOS_REFERENCIA, Calibracao, ErroCalibracao, FaixaHSV
 from vss.visao.captura import Captura, ErroCamera, abrir_camera
 from vss.visao.detector import DetectorBola
-from vss.visao.overlay import AMARELO, CIANO, VERDE, desenhar_campo, escrever
+from vss.visao.detector_robos import DetectorRobos
+from vss.visao.overlay import AMARELO, CIANO, VERDE, VERMELHO, desenhar_campo, desenhar_robo, escrever
+from vss.visao.processador import tabela_de_ids
 from vss.visao.segmentacao import amostrar_faixa, mascara_hsv
 
 log = logging.getLogger("vss.calibrar")
@@ -38,13 +43,19 @@ log = logging.getLogger("vss.calibrar")
 JANELA = "VSSS - calibracao"
 JANELA_HSV = "HSV"
 BARRAS = [("H min", 179), ("H max", 179), ("S min", 255), ("S max", 255), ("V min", 255), ("V max", 255)]
-CORES = ["laranja", "azul", "amarelo"]
+CORES_BASE = ["laranja", "azul", "amarelo"]
 # só a posição inicial das barras; nada é salvo sem ajuste no local
 FAIXAS_INICIAIS = {
     "laranja": FaixaHSV(5, 22, 120, 255, 120, 255),
     "azul": FaixaHSV(95, 130, 120, 255, 80, 255),
     "amarelo": FaixaHSV(22, 38, 120, 255, 120, 255),
+    "verde": FaixaHSV(40, 85, 80, 255, 60, 255),
+    "rosa": FaixaHSV(140, 170, 80, 255, 80, 255),
+    "magenta": FaixaHSV(140, 170, 80, 255, 80, 255),
+    "ciano": FaixaHSV(85, 100, 100, 255, 80, 255),
+    "roxo": FaixaHSV(125, 145, 60, 255, 50, 255),
 }
+FAIXA_GENERICA = FaixaHSV(0, 179, 80, 255, 80, 255)  # cor sem palpite: clique nela
 TECLA_ENTER = 13
 TECLA_ESC = 27
 
@@ -104,8 +115,14 @@ class FonteQuadros:
 
 
 class Calibrador:
-    def __init__(self, fonte: FonteQuadros, caminho: Path, so_cores: bool) -> None:
+    def __init__(
+        self, fonte: FonteQuadros, caminho: Path, so_cores: bool, cores: list[str] | None = None,
+        robos: dict[int, ConfigRobo] | None = None, cor_time: str = "azul",
+    ) -> None:
         self.fonte = fonte
+        self.cores = list(cores or CORES_BASE)
+        self.tabela = tabela_de_ids(robos or {})
+        self.cor_time = cor_time
         self.caminho = caminho
         self.anterior: Calibracao | None = None
         if caminho.exists():
@@ -118,7 +135,7 @@ class Calibrador:
         self.pontos_px: list[Ponto | None] = []
         self.congelado: np.ndarray | None = None
         self.clique: tuple[int, int] | None = None
-        self.cor = CORES[0]
+        self.cor = self.cores[0]
         self.ver_mascara = False
         self.salvo = True
         self.aviso = ""
@@ -189,7 +206,7 @@ class Calibrador:
         cv2.resizeWindow(JANELA_HSV, 420, 260)
         for nome, maximo in BARRAS:
             cv2.createTrackbar(nome, JANELA_HSV, 0, maximo, lambda _v: None)
-        self._carregar_barras(self.faixas.get(self.cor, FAIXAS_INICIAIS[self.cor]))
+        self._carregar_barras(self.faixas.get(self.cor, FAIXAS_INICIAIS.get(self.cor, FAIXA_GENERICA)))
 
     def _carregar_barras(self, f: FaixaHSV) -> None:
         for (nome, _), valor in zip(BARRAS, (f.h_min, f.h_max, f.s_min, f.s_max, f.v_min, f.v_max)):
@@ -206,7 +223,7 @@ class Calibrador:
 
     def _trocar_cor(self, cor: str) -> None:
         self.cor = cor
-        self._carregar_barras(self.faixas.get(cor, FAIXAS_INICIAIS[cor]))
+        self._carregar_barras(self.faixas.get(cor, FAIXAS_INICIAIS.get(cor, FAIXA_GENERICA)))
 
     def _desenhar_cores(self, quadro: np.ndarray) -> np.ndarray:
         faixa = self._ler_barras()
@@ -220,7 +237,8 @@ class Calibrador:
             img = quadro.copy()
             img[mascara > 0] = (255, 0, 255)
         desenhar_campo(img, self.calib, CIANO)
-        linhas = [f"Cor: {self.cor}  (1 laranja, 2 azul, 3 amarelo)  {'ajustada' if self.cor in self.faixas else 'NAO ajustada'}",
+        teclas = " ".join(f"{i + 1} {c}" for i, c in enumerate(self.cores[:9]))
+        linhas = [f"Cor: {self.cor}  {'ajustada' if self.cor in self.faixas else 'NAO ajustada'}   ({teclas})",
                   f"H {faixa.h_min}-{faixa.h_max}{' (passa pelo vermelho)' if faixa.circular else ''}  "
                   f"S {faixa.s_min}-{faixa.s_max}  V {faixa.v_min}-{faixa.v_max}",
                   "clique num pixel da cor | v mascara | s salva | c ajustes da camera | Esc sai"]
@@ -233,11 +251,29 @@ class Calibrador:
                 cv2.circle(img, (int(c.px[0]), int(c.px[1])), 14, AMARELO, 2)
             linhas.append(f"candidatos a bola: {len(candidatos)} "
                           + " ".join(f"({c.cm[0]:+.1f}, {c.cm[1]:+.1f})" for c in candidatos[:3]))
+        linhas.append(self._previa_robos(hsv, img))
         exposicao = self.fonte.exposicao()
         if exposicao is not None:
             linhas.append(f"exposicao atual da camera: {exposicao:g} (copie para camera.exposicao)")
         escrever(img, linhas + ([self.aviso] if self.aviso else []))
         return img
+
+    def _previa_robos(self, hsv: np.ndarray, img: np.ndarray) -> str:
+        """Detecta os robôs com as faixas atuais e desenha ID e seta."""
+        if not self.tabela:
+            return "robos: etiquetas sem cores em robos.yaml"
+        cores_id = sorted({c for par in self.tabela for c in par})
+        faltando = [c for c in [self.cor_time, *cores_id] if c not in self.faixas]
+        if faltando:
+            return f"robos: falta calibrar {', '.join(faltando)}"
+        detector = DetectorRobos(self.calib, self.faixas[self.cor_time], {c: self.faixas[c] for c in cores_id}, self.tabela)
+        x, y, w, h = detector.roi
+        r = detector.detectar(hsv[y: y + h, x: x + w])
+        for d in r.robos:
+            rotulo = str(d.id) if d.id is not None else f"? {d.cores[0]}+{d.cores[1]}"
+            desenhar_robo(img, self.calib, (d.x, d.y), d.theta, VERDE if d.id is not None else VERMELHO, rotulo)
+        ids = sorted(d.id for d in r.robos if d.id is not None)
+        return f"robos ({self.cor_time}): ids {ids or '-'} | faixas sem os 2 quadrados: {len(r.faixas_sem_id)}"
 
     # --- laço ---------------------------------------------------------------
 
@@ -310,8 +346,8 @@ class Calibrador:
                     self.pontos_px.pop()
                 elif tecla == TECLA_ENTER:
                     self._concluir_pontos(resolucao)
-            elif tecla in (ord("1"), ord("2"), ord("3")):
-                self._trocar_cor(CORES[tecla - ord("1")])
+            elif ord("1") <= tecla <= ord("9") and tecla - ord("1") < len(self.cores):
+                self._trocar_cor(self.cores[tecla - ord("1")])
             elif tecla == ord("v"):
                 self.ver_mascara = not self.ver_mascara
         cv2.destroyAllWindows()
@@ -324,13 +360,31 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--config", type=Path, default=Path(__file__).resolve().parents[2] / "config")
     p.add_argument("--video", type=Path, help="calibrar sobre um vídeo gravado em vez da câmera")
     p.add_argument("--so-cores", action="store_true", help="mantém os pontos salvos, só ajusta as cores")
+    p.add_argument("--cores", default="", help="cores extras separadas por vírgula, ex.: verde,rosa")
     args = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
     geral = carregar_geral(args.config / "geral.yaml")
+    try:
+        robos = carregar_robos(args.config / "robos.yaml")
+    except ErroConfiguracao as e:
+        print(f"Aviso: {e}; sem prévia dos robôs")
+        robos = {}
+    cores = list(CORES_BASE)
+    try:
+        cores_id = [c for par in tabela_de_ids(robos) for c in par]
+    except ErroCalibracao as e:
+        print(f"Erro em robos.yaml: {e}")
+        return 2
+    extras = cores_id + [c.strip() for c in args.cores.split(",")]
+    if geral.caminho_calibracao.exists():
+        extras += list(Calibracao.carregar(geral.caminho_calibracao).faixas)
+    for c in extras:
+        if c and c not in cores:
+            cores.append(c)
     fonte = FonteQuadros(geral, args.video)
     try:
-        calibrador = Calibrador(fonte, geral.caminho_calibracao, args.so_cores)
+        calibrador = Calibrador(fonte, geral.caminho_calibracao, args.so_cores, cores, robos, geral.cor.value)
         fonte.abrir()
         calibrador.rodar()
     except (ErroCamera, ErroCalibracao) as e:

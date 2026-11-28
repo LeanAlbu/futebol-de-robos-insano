@@ -44,10 +44,7 @@ class DetectorBola:
         self.circularidade_min = circularidade_min
         self.raio_pegada_robo_cm = raio_pegada_robo_cm
 
-        mascara_campo = calib.mascara_campo(campo)
-        x, y, w, h = cv2.boundingRect(mascara_campo)
-        self.roi = (x, y, w, h)  # só esta parte da imagem é processada
-        self.mascara_campo_roi = mascara_campo[y: y + h, x: x + w]
+        self.roi, self.mascara_campo_roi = calib.regiao_campo()  # só o ROI é processado
 
         escala = calib.escala_px_por_cm(campo)
         area_esperada = math.pi * (campo.bola_diametro / 2 * escala) ** 2
@@ -55,18 +52,30 @@ class DetectorBola:
         self.area_min_px = max(fator_area[0] * area_esperada, 4.0)
         self.area_max_px = fator_area[1] * area_esperada
 
-    def mascara(self, quadro: np.ndarray) -> np.ndarray:
-        """Máscara laranja limpa, do tamanho do ROI do campo."""
+    def hsv_roi(self, quadro: np.ndarray) -> np.ndarray:
         x, y, w, h = self.roi
-        hsv = cv2.cvtColor(quadro[y: y + h, x: x + w], cv2.COLOR_BGR2HSV)
-        m = cv2.bitwise_and(mascara_hsv(hsv, self.faixa), self.mascara_campo_roi)
+        return cv2.cvtColor(quadro[y: y + h, x: x + w], cv2.COLOR_BGR2HSV)
+
+    def mascara(self, hsv_roi: np.ndarray) -> np.ndarray:
+        """Máscara laranja limpa, do tamanho do ROI do campo."""
+        m = cv2.bitwise_and(mascara_hsv(hsv_roi, self.faixa), self.mascara_campo_roi)
         return limpar(m)
 
     def candidatos(
         self, quadro: np.ndarray, robos_cm: Iterable[Ponto] = ()
     ) -> tuple[list[Candidato], np.ndarray]:
-        """Candidatos a bola e a máscara usada (para o overlay)."""
-        m = self.mascara(quadro)
+        """Candidatos a bola num quadro BGR (converte o ROI para HSV)."""
+        return self.candidatos_hsv(self.hsv_roi(quadro), robos_cm)
+
+    def candidatos_hsv(
+        self, hsv_roi: np.ndarray, robos_cm: Iterable[Ponto] = ()
+    ) -> tuple[list[Candidato], np.ndarray]:
+        """Candidatos a bola e a máscara usada (para o overlay).
+
+        ``robos_cm``: centros dos robôs; candidatos a menos de
+        ``raio_pegada_robo_cm`` deles são o chassi laranja, não a bola.
+        """
+        m = self.mascara(hsv_roi)
         contornos, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         ox, oy = self.roi[:2]
         aceitos: list[tuple[Ponto, float, float]] = []

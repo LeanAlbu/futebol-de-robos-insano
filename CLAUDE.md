@@ -12,7 +12,7 @@ Este arquivo é a fonte de contexto do projeto. Leia inteiro antes de qualquer t
 
 **Eletrônica:** peças definidas (ver seção 2), montagem em andamento. Firmware: nada.
 
-**Software autônomo:** Fase 0 concluída em 28/11/2026: estrutura de pastas, `vss/modelos.py`, `vss/geometria.py`, configs e `main.py` rodando o simulador com o jogo em PARADO (comandos zero). Fase 2 (visão da bola) implementada e testada com imagens e vídeo sintéticos em 28/11/2026; **falta o aceite no campo real** (calibrar e rodar `ferramentas/medir_bola.py`). Ainda não há robôs na visão, controle, estratégia nem firmware.
+**Software autônomo:** Fase 0 concluída em 28/11/2026: estrutura de pastas, `vss/modelos.py`, `vss/geometria.py`, configs e `main.py` rodando o simulador com o jogo em PARADO (comandos zero). Fase 2 (visão da bola) implementada e testada com imagens e vídeo sintéticos em 28/11/2026; **falta o aceite no campo real** (calibrar e rodar `ferramentas/medir_bola.py`). Fase 3 (robôs: pose, ID, rastreamento, adversários) implementada e testada com imagens sintéticas em 28/11/2026; **falta definir as etiquetas** (cores em `robos.yaml`) e o aceite no campo (`ferramentas/medir_robos.py`). Ainda não há controle, estratégia nem firmware.
 
 O simulador manual original foi movido para `simulador/` (imports relativos; roda com `python -m simulador.game`):
 
@@ -116,7 +116,8 @@ projeto/
 │   │   ├── calibrar.py      # ferramenta: pontos do campo + trackbars HSV
 │   │   ├── processador.py   # quadro -> detecção -> Kalman -> EstadoBola
 │   │   ├── segmentacao.py   # máscaras HSV + morfologia
-│   │   ├── detector.py      # bola, robôs aliados (pose + id), adversários
+│   │   ├── detector.py      # bola
+│   │   ├── detector_robos.py # robôs aliados (pose + id), adversários
 │   │   ├── rastreador.py    # Kalman da bola, suavização dos robôs
 │   │   └── overlay.py       # desenho de debug
 │   ├── controle/
@@ -142,6 +143,7 @@ projeto/
 │   ├── sondar_camera.py     # lista câmeras e mede o fps real de cada modo
 │   ├── gravar_video.py      # .avi MJPG + .csv com o instante de cada quadro
 │   ├── medir_bola.py        # erro da bola nas marcas pintadas (aceite da Fase 2)
+│   ├── medir_robos.py       # ângulo, troca de ID e bola falsa na borda (aceite da Fase 3)
 │   └── metricas.py          # fps, latência, erro de posição, taxa de detecção
 └── tests/                   # pytest
 ```
@@ -231,6 +233,15 @@ Na bola usar h = 4,27 / 2. Implementar primeiro sem a correção, medir o erro, 
 4. Ângulo: vetor do centroide da faixa para o ponto médio dos quadrados de ID, mais um offset fino por robô em `robos.yaml`
 5. ID pela combinação de cores (esquerda/direita definida pelo produto vetorial com a direção da frente)
 6. Adversários: blobs da cor do outro time, só posição
+
+**Como ficou implementado (Fase 3, `vss/visao/detector_robos.py`):**
+- Os nomes das cores de ID vêm de `etiqueta: [esquerda, direita]` em `robos.yaml`; cada nome precisa de uma faixa HSV na calibração. Sem etiquetas, ou sem alguma faixa, a visão dos robôs fica desligada, o overlay mostra o motivo e a bola continua funcionando
+- O HSV do quadro é calculado uma vez; as cores de ID são procuradas só em janelas em volta de cada faixa do time
+- Dois quadrados da mesma cor emendados viram uma mancha dupla, separada ao longo do eixo maior
+- Robôs encostados emendam as faixas do time. Uma mancha com ~2× ou ~3× a área esperada é dividida: com 2, testa o corte pelos dois eixos principais e fica com o que deixa cada metade com exatamente 2 quadrados de ID; com 3, usa k-means. **Recomendação para a etiqueta: borda preta de ≥ 5 mm em volta da faixa**
+- A posição do adversário é o centroide da faixa dele, ~2 cm atrás do centro do robô
+- Bola falsa: candidatos a menos de 5 cm do centro de qualquer robô (nosso, sem ID ou adversário) são descartados. Uma bola encostada na frente do robô fica a ~5,9 cm, então não é cortada
+- Medido com quadro sintético 1280 × 720, 5 robôs e bola: ~9 ms por quadro (robôs ~6,4 ms). Em 1920 × 1080 passaria de 16 ms: **usar 1280 × 720**
 
 ### 5.5 Rastreamento
 - Bola: `cv2.KalmanFilter` com modelo de velocidade constante (estado x, y, vx, vy). Mantém a predição por até ~0,3 s sem detecção, depois marca `visivel=False`
@@ -383,6 +394,6 @@ Respostas recebidas em 28/11/2026. `[x]` = respondido. `[ ]` = em aberto, com o 
 **Em aberto**
 - [ ] *[antes da Fase 1]* Adversário do 2 × 2: são os 4 robôs da equipe divididos em dois times (o software controla azul e amarelo ao mesmo tempo, com uma câmera só) ou outra equipe com sistema próprio?
 - [ ] *[antes da Fase 1]* Quais robôs jogam no nosso time. Sugestão: robô 1 (500 rpm) no gol e robô 3 (1000 rpm) na linha
-- [ ] *[Fase 3]* Cores de ID disponíveis e layout final das etiquetas (com 2 robôs por time bastam 2 combinações)
+- [ ] *[Fase 3]* Cores de ID disponíveis e layout final das etiquetas (com 2 robôs por time bastam 2 combinações). O código já está pronto para o layout da seção 5.4: falta escrever as cores em `etiqueta` no `robos.yaml`, calibrar as cores e medir com `ferramentas/medir_robos.py`. Se o layout for outro, avisar antes de imprimir
 - [ ] *[Fase 2]* Cor da face interna das paredes: branca (texto e figura da Série B 2021) ou preta (texto da Série A 2023, segundo o projeto de construção)?
 - [ ] *[Fase 7]* Versão das regras (Série B 2021 ou Série A 2023) e regras extras do professor para o 2 × 2

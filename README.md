@@ -73,6 +73,31 @@ Na ordem, com a câmera ligada no notebook:
 
 As ferramentas de calibração e medição também aceitam `--video arquivo.avi`.
 
+## Robôs na visão (Fase 3)
+
+1. Em `config/robos.yaml`, escreva as cores de ID de cada robô em `etiqueta: [esquerda, direita]`
+   (olhando para a frente do robô). Os nomes são livres, mas têm que ser os mesmos da
+   calibração. A proposta do CLAUDE.md é 1 verde+verde, 2 rosa+rosa, 3 verde+rosa,
+   4 rosa+verde.
+2. Calibre a cor do time e as cores de ID com os robôs no campo. As teclas 1 a 9 escolhem a
+   cor; com tudo calibrado, os robôs aparecem com ID e seta:
+   ```powershell
+   python -m vss.visao.calibrar --so-cores
+   ```
+3. Veja tudo ao vivo (`m` alterna entre imagem e as máscaras de bola, time, IDs e adversário):
+   ```powershell
+   python main.py --fonte camera --atuador nenhum
+   ```
+4. Aceite (erro de ângulo < 5°, ID estável, nenhuma bola falsa na borda). Repita para cada
+   robô; no fim aparece a sugestão de `offset_angulo_graus`:
+   ```powershell
+   python -m ferramentas.medir_robos --robo 3
+   ```
+
+Etiqueta: deixe uma borda preta de pelo menos 5 mm em volta da faixa do time. Dois robôs
+encostados emendam as faixas; o detector separa duas ou três faixas emendadas, mas a borda
+preta evita o problema.
+
 O `main.py` não tem nenhum controle manual de robô (regra da competição).
 
 Simulador manual antigo, controlado pelo teclado, mantido só para comparação:
@@ -109,7 +134,7 @@ vss/
   fontes/          interface Fonte + simulador, câmera e vídeo
   atuadores/       interface Atuador + simulador e nenhum
 simulador/         simulador pygame (antigo, manual) + sessao.py usada pelo main.py
-ferramentas/       sondar_camera, gravar_video, medir_bola
+ferramentas/       sondar_camera, gravar_video, medir_bola, medir_robos
 tests/             pytest (inclui imagens e vídeo sintéticos)
 docs/              regras, projeto de construção, artigo de referência
 ```

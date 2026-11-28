@@ -6,7 +6,7 @@ import time
 
 import numpy as np
 
-from vss.configuracao import ConfigGeral
+from vss.configuracao import ConfigGeral, ConfigRobo
 from vss.fontes.base import Fonte
 from vss.modelos import EstadoJogo, EstadoMundo
 from vss.visao.calibracao import Calibracao
@@ -21,8 +21,9 @@ class FonteComVisao(Fonte):
     último quadro, para ferramentas como ``ferramentas.medir_bola``.
     """
 
-    def __init__(self, geral: ConfigGeral) -> None:
+    def __init__(self, geral: ConfigGeral, robos: dict[int, ConfigRobo] | None = None) -> None:
         self.geral = geral
+        self.robos = robos or {}
         self.processador: ProcessadorVisao | None = None
         self.janela: JanelaVisao | None = None
         self.textos_extra: list[str] = []
@@ -35,7 +36,10 @@ class FonteComVisao(Fonte):
     def _preparar_visao(self, calib: Calibracao, largura: int, altura: int) -> None:
         calib.conferir_resolucao(largura, altura)
         v = self.geral.visao
-        self.processador = ProcessadorVisao(calib, v.corrigir_paralaxe, self.geral.camera.altura_montagem_cm)
+        self.processador = ProcessadorVisao(
+            calib, v.corrigir_paralaxe, self.geral.camera.altura_montagem_cm,
+            robos=self.robos, cor_time=self.geral.cor,
+        )
         if v.mostrar_overlay:
             self.janela = JanelaVisao(calib, self.processador.detector.roi)
 
@@ -56,11 +60,14 @@ class FonteComVisao(Fonte):
 
         if self.janela is not None:
             visao_ms = sum(r.tempos_ms.values())
-            info = [f"processamento {self.fps_processamento:5.1f} fps | visao {visao_ms:4.1f} ms/quadro", *textos, *self.textos_extra]
+            info = [f"processamento {self.fps_processamento:5.1f} fps | visao {visao_ms:4.1f} ms/quadro", *textos]
+            if self.processador.motivo_sem_robos:
+                info.append(f"robos desligados: {self.processador.motivo_sem_robos}")
+            info += self.textos_extra
             if not self.janela.mostrar(quadro, r, info):
                 return None
             self.ultima_tecla = self.janela.ultima_tecla
-        return EstadoMundo(t=t, bola=r.bola, aliados={}, adversarios=[], estado_jogo=EstadoJogo())
+        return EstadoMundo(t=t, bola=r.bola, aliados=r.aliados, adversarios=r.adversarios, estado_jogo=EstadoJogo())
 
     def fechar(self) -> None:
         if self.janela is not None:

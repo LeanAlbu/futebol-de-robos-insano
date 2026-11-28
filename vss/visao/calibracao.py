@@ -140,6 +140,16 @@ class Calibracao:
         self.homografia = np.asarray(self.homografia, dtype=np.float64)
         self.homografia_inv = np.linalg.inv(self.homografia)
         self.homografia_inv /= self.homografia_inv[2, 2]
+        self._regiao: tuple[tuple[int, int, int, int], np.ndarray] | None = None
+
+    def regiao_campo(self) -> tuple[tuple[int, int, int, int], np.ndarray]:
+        """``(roi, mascara_do_roi)``: retângulo (x, y, w, h) que contém o campo e a
+        máscara do campo recortada nele. Calculado uma vez."""
+        if self._regiao is None:
+            mascara = self.mascara_campo()
+            x, y, w, h = cv2.boundingRect(mascara)
+            self._regiao = ((x, y, w, h), mascara[y: y + h, x: x + w])
+        return self._regiao
 
     @classmethod
     def dos_pontos(

@@ -36,6 +36,27 @@ def limpar(mascara: np.ndarray, abertura: int = 3, fechamento: int = 5) -> np.nd
     return mascara
 
 
+def manchas(
+    mascara: np.ndarray, area_min: float, area_max: float, origem: tuple[int, int] = (0, 0)
+) -> list[tuple[tuple[float, float], float, np.ndarray]]:
+    """Contornos externos com área em [area_min, area_max]: ``(centroide_px, area, contorno)``.
+
+    ``origem`` é somada ao centroide (posição do ROI no quadro).
+    """
+    contornos, _ = cv2.findContours(mascara, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    resultado = []
+    for c in contornos:
+        area = cv2.contourArea(c)
+        if not area_min <= area <= area_max:
+            continue
+        m = cv2.moments(c)
+        if m["m00"] == 0:
+            continue
+        centro = (origem[0] + m["m10"] / m["m00"], origem[1] + m["m01"] / m["m00"])
+        resultado.append((centro, area, c))
+    return resultado
+
+
 def amostrar_faixa(hsv: np.ndarray, x: int, y: int, raio: int = 2, folga_h: int = 8) -> FaixaHSV:
     """Faixa inicial a partir da mediana HSV em volta de um pixel clicado."""
     altura, largura = hsv.shape[:2]

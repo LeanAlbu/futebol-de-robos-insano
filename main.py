@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 
 from vss.atuadores.base import Atuador
-from vss.configuracao import ConfigGeral, ErroConfiguracao, carregar
+from vss.configuracao import ConfigGeral, ConfigRobo, ErroConfiguracao, carregar
 from vss.fontes.base import Fonte
 from vss.geometria import para_referencia_do_time
 from vss.modelos import ComandoRoda, EstadoMundo, FaseJogo
@@ -136,7 +136,9 @@ def rodar(fonte: Fonte, atuador: Atuador, geral: ConfigGeral, max_quadros: int =
     return quadros
 
 
-def criar_fonte_e_atuador(args: argparse.Namespace, geral: ConfigGeral) -> tuple[Fonte, Atuador]:
+def criar_fonte_e_atuador(
+    args: argparse.Namespace, geral: ConfigGeral, robos: dict[int, ConfigRobo]
+) -> tuple[Fonte, Atuador]:
     from vss.atuadores.nenhum import AtuadorNenhum
 
     if args.fonte == "sim":
@@ -151,10 +153,10 @@ def criar_fonte_e_atuador(args: argparse.Namespace, geral: ConfigGeral) -> tuple
     if args.fonte == "camera":
         from vss.fontes.camera import FonteCamera
 
-        return FonteCamera(geral), AtuadorNenhum()
+        return FonteCamera(geral, robos), AtuadorNenhum()
     from vss.fontes.video import FonteVideo
 
-    return FonteVideo(geral, args.video, tempo_real=not args.rapido), AtuadorNenhum()
+    return FonteVideo(geral, args.video, tempo_real=not args.rapido, robos=robos), AtuadorNenhum()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -166,7 +168,7 @@ def main(argv: list[str] | None = None) -> int:
         print(erro, file=sys.stderr)
         return 2
     try:
-        geral, _robos = carregar(args.config)
+        geral, robos = carregar(args.config)
     except ErroConfiguracao as e:
         print(f"Erro de configuração: {e}", file=sys.stderr)
         return 2
@@ -177,7 +179,7 @@ def main(argv: list[str] | None = None) -> int:
         "direita" if geral.atacando_para_direita else "esquerda",
         geral.papeis,
     )
-    fonte, atuador = criar_fonte_e_atuador(args, geral)
+    fonte, atuador = criar_fonte_e_atuador(args, geral, robos)
     try:
         quadros = rodar(fonte, atuador, geral, args.quadros)
     except (ErroCalibracao, ErroCamera) as e:

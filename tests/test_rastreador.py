@@ -62,3 +62,67 @@ def test_t_da_bola_e_o_da_ultima_deteccao():
     r = RastreadorBola()
     r.atualizar(1.0, (0.0, 0.0))
     assert r.atualizar(1.1, None).t == 1.0
+
+
+# --- robôs ---------------------------------------------------------------------
+
+import math
+
+from vss.visao.rastreador import RastreadorRobo, RastreadorRobos
+
+
+def test_robo_nunca_visto_e_none():
+    assert RastreadorRobo(1).atualizar(0.0, None) is None
+
+
+def test_robo_suaviza_e_estima_velocidades():
+    r = RastreadorRobo(3)
+    e = None
+    for k in range(90):
+        t = k * DT
+        e = r.atualizar(t, (10.0 + 30.0 * t, -5.0, math.radians(45) * t))  # 30 cm/s e 45 graus/s
+    assert e.visivel and e.id == 3
+    assert e.x == pytest.approx(10 + 30 * 89 * DT, abs=1.0)  # o atraso da suavização é pequeno
+    assert e.vx == pytest.approx(30, abs=2)
+    assert e.w == pytest.approx(math.radians(45), abs=0.05)
+
+
+def test_angulo_nao_pula_na_volta_de_pi():
+    r = RastreadorRobo(1)
+    for k, graus in enumerate([178, -179, 179, -178, 180, -177]):
+        e = r.atualizar(k * DT, (0.0, 0.0, math.radians(graus)))
+        assert abs(abs(math.degrees(e.theta)) - 180) < 4  # sempre perto de ±180, nunca perto de 0
+
+
+def test_robo_perdido_depois_de_0_3_s_e_reaparece():
+    r = RastreadorRobo(2)
+    r.atualizar(0.0, (5.0, 5.0, 0.0))
+    assert r.atualizar(0.2, None).visivel
+    perdido = r.atualizar(0.35, None)
+    assert not perdido.visivel and perdido.vx == 0.0
+    volta = r.atualizar(0.5, (40.0, 5.0, 1.0))
+    assert volta.visivel and volta.x == 40.0  # reinicia, sem suavizar a partir da posição velha
+
+
+def test_adversarios_mantem_id_por_proximidade():
+    r = RastreadorRobos([1, 3])
+    _, adv = r.atualizar(0.0, {}, [(0.0, 0.0), (50.0, 0.0)])
+    ids = {round(e.x): e.id for e in adv}
+    for k in range(1, 10):
+        _, adv = r.atualizar(k * DT, {}, [(50.0 + k, 0.0), (0.0, k * 0.5)])  # ordem trocada
+    novo = {e.id: e for e in adv}
+    assert novo[ids[0]].x < 5 and novo[ids[50]].x > 50
+    assert all(e.id < 0 for e in adv)
+
+
+def test_adversario_some_e_e_esquecido():
+    r = RastreadorRobos([])
+    r.atualizar(0.0, {}, [(0.0, 0.0)])
+    assert len(r.atualizar(0.4, {}, [])[1]) == 1
+    assert r.atualizar(0.6, {}, [])[1] == []
+
+
+def test_aliados_so_aparecem_depois_de_vistos():
+    r = RastreadorRobos([1, 3])
+    aliados, _ = r.atualizar(0.0, {3: (1.0, 2.0, 0.5)}, [])
+    assert list(aliados) == [3]

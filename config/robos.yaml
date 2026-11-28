@@ -7,8 +7,15 @@ padrao:
   zona_morta: null             # TODO PWM mínimo que gira a roda, em [0, 1] (Fase 4)
   inverter_esquerdo: false     # TODO conferir na bancada (Fase 4)
   inverter_direito: false
-  offset_angulo_graus: 0.0     # TODO calibrar com a visão (Fase 3)
-  etiqueta: [null, null]       # TODO cores de ID [esquerda, direita] (Fase 3)
+  offset_angulo_graus: 0.0     # TODO calibrar com: python -m ferramentas.medir_robos
+  etiqueta: [null, null]       # TODO cores de ID [esquerda, direita] olhando para a frente do robô
+  altura_etiqueta_cm: 6.0      # TODO medir; PDF: chassi 58 mm + tampa = 60 mm (só para a paralaxe)
+
+# Etiquetas: o nome de cada cor de ID é livre (ex.: verde, rosa), mas precisa ser
+# o mesmo usado na calibração das cores. Proposta do CLAUDE.md 5.4, ainda não
+# confirmada pela equipe:
+#   1: verde + verde   2: rosa + rosa   3: verde + rosa   4: rosa + verde
+# Para usar, troque o etiqueta de cada robô abaixo, ex.: {rpm: 500, ..., etiqueta: [verde, verde]}
 
 robos:
   1: {rpm: 500,  limite_pwm: 0.80}                             # defesa

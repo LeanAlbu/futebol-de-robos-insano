@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-from vss.configuracao import ConfigGeral
+from vss.configuracao import ConfigGeral, ConfigRobo
 from vss.fontes.visao import FonteComVisao
 from vss.modelos import EstadoMundo
 from vss.visao.calibracao import Calibracao
@@ -14,8 +14,8 @@ log = logging.getLogger("vss.camera")
 
 
 class FonteCamera(FonteComVisao):
-    def __init__(self, geral: ConfigGeral) -> None:
-        super().__init__(geral)
+    def __init__(self, geral: ConfigGeral, robos: dict[int, ConfigRobo] | None = None) -> None:
+        super().__init__(geral, robos)
         self.captura: Captura | None = None
         self._n = 0
         self.perdidos = 0  # quadros que a câmera mandou e o processamento não usou

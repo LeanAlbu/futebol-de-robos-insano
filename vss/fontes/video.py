@@ -8,7 +8,7 @@ from pathlib import Path
 
 import cv2
 
-from vss.configuracao import ConfigGeral
+from vss.configuracao import ConfigGeral, ConfigRobo
 from vss.fontes.visao import FonteComVisao
 from vss.modelos import EstadoMundo
 from vss.visao.calibracao import Calibracao
@@ -31,8 +31,11 @@ class FonteVideo(FonteComVisao):
     Com ``tempo_real=False`` processa o mais rápido possível (métricas).
     """
 
-    def __init__(self, geral: ConfigGeral, caminho: Path, tempo_real: bool = True) -> None:
-        super().__init__(geral)
+    def __init__(
+        self, geral: ConfigGeral, caminho: Path, tempo_real: bool = True,
+        robos: dict[int, ConfigRobo] | None = None,
+    ) -> None:
+        super().__init__(geral, robos)
         self.caminho = Path(caminho)
         self.tempo_real = tempo_real
         self.cap: cv2.VideoCapture | None = None
