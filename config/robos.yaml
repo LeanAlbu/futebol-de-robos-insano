@@ -12,10 +12,9 @@ padrao:
   altura_etiqueta_cm: 6.0      # TODO medir; PDF: chassi 58 mm + tampa = 60 mm (só para a paralaxe)
 
 # Etiquetas: o nome de cada cor de ID é livre (ex.: verde, rosa), mas precisa ser
-# o mesmo usado na calibração das cores. Layout confirmado (CLAUDE.md 5.4); as
-# cores ainda não. Proposta de cores:
-#   1: verde + verde   2: rosa + rosa   3: verde + rosa   4: rosa + verde
-# Para usar, troque o etiqueta de cada robô abaixo, ex.: {rpm: 500, ..., etiqueta: [verde, verde]}
+# o mesmo usado na calibração das cores. Layout confirmado (CLAUDE.md 5.4). As
+# cores a equipe escolhe quando os robôs estiverem prontos (a proposta verde/rosa
+# foi descartada). Formato, em cada robô abaixo: {rpm: 500, ..., etiqueta: [cor_esq, cor_dir]}
 
 robos:
   1: {rpm: 500,  limite_pwm: 0.80}                             # defesa

@@ -224,7 +224,7 @@ Na bola usar h = 4,27 / 2. Implementar primeiro sem a correção, medir o erro, 
 - Metade da frente: dois quadrados de 30 × 30 mm lado a lado com cores de ID
 - Fundo preto fosco
 - Cores de ID candidatas: verde, rosa/magenta, ciano, roxo. Nada de laranja, branco, cinza, azul ou amarelo
-- ID pela combinação ordenada (cor esquerda, cor direita) em relação à frente do robô. Exemplo: robô 1 = verde+verde, robô 2 = rosa+rosa, robô 3 = verde+rosa, robô 4 = rosa+verde. Cores ainda a confirmar com a equipe
+- ID pela combinação ordenada (cor esquerda, cor direita) em relação à frente do robô. Exemplo: robô 1 = verde+verde, robô 2 = rosa+rosa, robô 3 = verde+rosa, robô 4 = rosa+verde. **Estas cores de exemplo não serão usadas** (decisão de 28/11/2026): a equipe escolhe as cores quando os robôs estiverem prontos e preenche o `robos.yaml`
 
 **Detecção:**
 1. Blobs da cor do time com área compatível com a faixa
@@ -394,6 +394,6 @@ Respostas recebidas em 28/11/2026. `[x]` = respondido. `[ ]` = em aberto, com o 
 **Em aberto**
 - [ ] *[antes da Fase 1]* Adversário do 2 × 2: são os 4 robôs da equipe divididos em dois times (o software controla azul e amarelo ao mesmo tempo, com uma câmera só) ou outra equipe com sistema próprio?
 - [ ] *[antes da Fase 1]* Quais robôs jogam no nosso time. Sugestão: robô 1 (500 rpm) no gol e robô 3 (1000 rpm) na linha
-- [ ] *[Fase 3]* Cores de ID das etiquetas (com 2 robôs por time bastam 2 combinações). **Layout confirmado em 28/11/2026**: faixa do time atrás, dois quadrados de 30 × 30 mm na frente, fundo preto (seção 5.4). Falta escrever as cores em `etiqueta` no `robos.yaml`, calibrar as cores e medir com `ferramentas/medir_robos.py`
+- [ ] *[Fase 3]* Cores de ID das etiquetas (com 2 robôs por time bastam 2 combinações). **Layout confirmado em 28/11/2026**: faixa do time atrás, dois quadrados de 30 × 30 mm na frente, fundo preto (seção 5.4). As cores de exemplo (verde/rosa) foram descartadas: a equipe escolhe outras quando os robôs estiverem prontos e ela mesma escreve em `etiqueta` no `robos.yaml`. Depois: calibrar as cores e medir com `ferramentas/medir_robos.py`. Não preencher cores por conta própria
 - [ ] *[Fase 2]* Cor da face interna das paredes: branca (texto e figura da Série B 2021) ou preta (texto da Série A 2023, segundo o projeto de construção)?
 - [ ] *[Fase 7]* Versão das regras (Série B 2021 ou Série A 2023) e regras extras do professor para o 2 × 2

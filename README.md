@@ -77,8 +77,8 @@ As ferramentas de calibração e medição também aceitam `--video arquivo.avi`
 
 1. Em `config/robos.yaml`, escreva as cores de ID de cada robô em `etiqueta: [esquerda, direita]`
    (olhando para a frente do robô). Os nomes são livres, mas têm que ser os mesmos da
-   calibração. O layout está confirmado; a proposta de cores do CLAUDE.md é 1 verde+verde, 2 rosa+rosa, 3 verde+rosa,
-   4 rosa+verde.
+   calibração. O layout está confirmado; as cores a equipe escolhe quando os robôs
+   estiverem prontos.
 2. Calibre a cor do time e as cores de ID com os robôs no campo. As teclas 1 a 9 escolhem a
    cor; com tudo calibrado, os robôs aparecem com ID e seta:
    ```powershell
