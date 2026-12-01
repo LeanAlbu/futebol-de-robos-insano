@@ -26,10 +26,13 @@ python main.py --fonte sim --atuador sim
 ```
 
 ESC ou fechar a janela encerra. O simulador mostra o campo oficial em cm, os robôs do
-time (`time.papeis` em `geral.yaml`), os adversários simulados e o placar. O jogo ainda
-fica em PARADO e todos os comandos de roda são zero (a estratégia é a Fase 6); os tempos
-de cada etapa do loop aparecem no terminal a cada 2 s. Ruído e atraso da visão simulada,
-adversários e escala da janela ficam em `geral.yaml`, seção `simulador`.
+time (`time.papeis` em `geral.yaml`), os adversários simulados e o placar. Depois da
+autorização do juiz, `j` troca o estado para JOGANDO; `p` para o jogo. Essas teclas mudam
+somente o estado, nunca comandam movimento. Em JOGANDO, o goleiro acompanha a previsão
+vertical da bola, tira da própria área a bola parada sob sua posse e o atacante se
+posiciona atrás dela para conduzi-la ao gol adversário.
+Os tempos de cada etapa do loop aparecem no terminal a cada 2 s. Ruído e atraso da visão
+simulada, adversários e escala da janela ficam em `geral.yaml`, seção `simulador`.
 
 Teste do controle (aceite da Fase 1, ferramenta de bancada, fora do jogo): clique no
 campo e o robô vai até o ponto; `r` recomeça. A cada chegada sai o tempo, o erro e se

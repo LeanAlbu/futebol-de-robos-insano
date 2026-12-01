@@ -80,3 +80,20 @@ def test_esc_fecha(config):
     pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
     assert s.passo() is None
     s.fechar()
+
+
+def test_teclas_j_e_p_trocam_apenas_estado_do_jogo(config):
+    s = _sessao(config)
+    try:
+        posicoes = {r.id: (r.x, r.y, r.theta) for r in s.mundo.robos}
+        pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_j))
+        estado = s.passo()
+        assert estado.estado_jogo.fase.name == "JOGANDO"
+        assert {r.id: (r.x, r.y, r.theta) for r in s.mundo.robos} == posicoes
+
+        pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_p))
+        estado = s.passo()
+        assert estado.estado_jogo.fase.name == "PARADO"
+        assert {r.id: (r.x, r.y, r.theta) for r in s.mundo.robos} == posicoes
+    finally:
+        s.fechar()

@@ -7,7 +7,7 @@ import main
 from vss.atuadores.base import Atuador
 from vss.configuracao import carregar
 from vss.fontes.base import Fonte
-from vss.modelos import EstadoBola, EstadoJogo, EstadoMundo
+from vss.modelos import EstadoBola, EstadoJogo, EstadoMundo, EstadoRobo, FaseJogo
 
 PASTA_CONFIG = Path(__file__).resolve().parent.parent / "config"
 
@@ -72,6 +72,35 @@ def test_loop_em_parado_so_manda_zero_e_para_no_fim():
 def test_loop_respeita_max_quadros():
     geral, _ = carregar(PASTA_CONFIG)
     assert main.rodar(FonteFalsa(100), AtuadorFalso(), geral, max_quadros=7) == 7
+
+
+def test_loop_aplica_estrategia_quando_estado_jogando():
+    geral, robos = carregar(PASTA_CONFIG)
+
+    class FonteJogando(Fonte):
+        def __init__(self):
+            self.estado = EstadoMundo(
+                0.0,
+                EstadoBola(0.0, 0.0, visivel=True),
+                {
+                    1: EstadoRobo(1, -67.0, 0.0, 0.0),
+                    3: EstadoRobo(3, -20.0, 15.0, 0.0),
+                },
+                [],
+                EstadoJogo(FaseJogo.JOGANDO),
+            )
+
+        def ler(self):
+            if self.estado is None:
+                return None
+            estado, self.estado = self.estado, None
+            return estado
+
+    atuador = AtuadorFalso()
+    assert main.rodar(FonteJogando(), atuador, geral, robos=robos) == 1
+    comandos = {c.id: c for c in atuador.enviados[0]}
+    assert comandos[1].v_esq == comandos[1].v_dir == 0.0
+    assert (comandos[3].v_esq, comandos[3].v_dir) != (0.0, 0.0)
 
 
 def test_simulador_abre_e_roda_sem_janela(monkeypatch):

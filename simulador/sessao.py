@@ -23,7 +23,7 @@ import pygame  # noqa: E402
 from vss.configuracao import ConfigGeral, ConfigRobo, ConfigSimulador  # noqa: E402
 from vss.controle.cinematica import velocidade_maxima_roda  # noqa: E402
 from vss.geometria import Ponto  # noqa: E402
-from vss.modelos import ComandoRoda, EstadoMundo, EstadoRobo  # noqa: E402
+from vss.modelos import ComandoRoda, EstadoJogo, EstadoMundo, EstadoRobo, FaseJogo  # noqa: E402
 
 from .desenho import Desenhista  # noqa: E402
 from .fisica import MundoSimulado, montar_mundo  # noqa: E402
@@ -88,6 +88,10 @@ class SessaoSimulador:
                 self.cliques.append(self.desenhista.cm(evento.pos))
             elif evento.type == pygame.KEYDOWN:
                 self.teclas.append(evento.key)
+                if evento.key == pygame.K_j:
+                    self.mundo.estado_jogo = EstadoJogo(fase=FaseJogo.JOGANDO)
+                elif evento.key == pygame.K_p:
+                    self.mundo.estado_jogo = EstadoJogo(fase=FaseJogo.PARADO)
         self.mundo.passo(1 / self.fps)
         self._desenhar()
         pygame.display.flip()
@@ -131,8 +135,12 @@ class SessaoSimulador:
         )
         self._atraso.append(medido)
         if len(self._atraso) > self.config.atraso_quadros:
-            return self._atraso.popleft()
-        return self._atraso[0]
+            estado = self._atraso.popleft()
+        else:
+            estado = self._atraso[0]
+        # A percepção física pode ter atraso; o comando do operador para
+        # interromper/iniciar o jogo deve refletir o estado mais recente.
+        return replace(estado, estado_jogo=self.mundo.estado_jogo)
 
     # --- desenho ----------------------------------------------------------------
 
@@ -142,7 +150,7 @@ class SessaoSimulador:
         comandos = " ".join(f"#{c.id}({c.v_esq:+.2f},{c.v_dir:+.2f})" for c in sorted(self.comandos.values(), key=lambda c: c.id))
         linhas = [
             f"Placar {self.cor_time} (nos) {m.placar['nos']} x {m.placar['eles']} adversario   "
-            f"t {m.t:6.1f} s   {self._relogio.get_fps():3.0f} fps   estado {m.estado_jogo.fase.name}   Esc sai",
+            f"t {m.t:6.1f} s   {self._relogio.get_fps():3.0f} fps   estado {m.estado_jogo.fase.name}   J joga | P para",
             f"Comandos: {comandos or '-'}",
             *self.textos_extra,
         ]

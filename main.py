@@ -4,7 +4,7 @@
 
 Loop: fonte (estado em cm) -> referência do time -> decisão -> atuador.
 Regra da competição: nada de controle manual de robô aqui. O operador só
-poderá trocar o estado do jogo (Fase 7), nunca mandar movimento.
+poderá trocar o estado do jogo (máquina completa na Fase 7), nunca mandar movimento.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from vss.configuracao import ConfigGeral, ConfigRobo, ErroConfiguracao, carregar
 from vss.fontes.base import Fonte
 from vss.geometria import para_referencia_do_time
 from vss.modelos import ComandoRoda, EstadoMundo, FaseJogo
+from vss.estrategia.dupla import EstrategiaDoisRobos
 from vss.visao.calibracao import ErroCalibracao
 from vss.visao.captura import ErroCamera
 
@@ -71,15 +72,18 @@ def validar(args: argparse.Namespace) -> str | None:
     return None
 
 
-def decidir(estado: EstadoMundo, geral: ConfigGeral) -> list[ComandoRoda]:
-    """Fase 0: ainda sem estratégia (Fase 6).
+def decidir(
+    estado: EstadoMundo, geral: ConfigGeral, estrategia: EstrategiaDoisRobos | None = None
+) -> list[ComandoRoda]:
+    """Decisão sem contexto persistente: segura em zero fora de ``JOGANDO``.
 
-    Em PARADO todos os comandos são zero (seção 8.1). Como ainda não existe
-    outro estado, o resultado é sempre zero para os robôs com papel.
+    O loop usa :class:`EstrategiaDoisRobos` persistente para manter a histerese
+    dos controladores. Esta função mantém o contrato usado por ferramentas e
+    testes que pedem apenas uma decisão isolada.
     """
-    if estado.estado_jogo.fase is not FaseJogo.PARADO:
-        log.warning("estado %s sem estratégia ainda; mandando zero", estado.estado_jogo.fase.name)
-    return [ComandoRoda.parado(i) for i in sorted(geral.papeis)]
+    if estado.estado_jogo.fase is not FaseJogo.JOGANDO or estrategia is None:
+        return [ComandoRoda.parado(i) for i in sorted(geral.papeis)]
+    return estrategia.decidir(estado)
 
 
 class Cronometro:
@@ -107,9 +111,16 @@ class Cronometro:
             self._zerar(agora)
 
 
-def rodar(fonte: Fonte, atuador: Atuador, geral: ConfigGeral, max_quadros: int = 0) -> int:
+def rodar(
+    fonte: Fonte,
+    atuador: Atuador,
+    geral: ConfigGeral,
+    max_quadros: int = 0,
+    robos: dict[int, ConfigRobo] | None = None,
+) -> int:
     """Roda o loop até a fonte acabar, Ctrl+C ou ``max_quadros``. Devolve os quadros rodados."""
     ids = sorted(geral.papeis)
+    estrategia = EstrategiaDoisRobos(geral, robos or {})
     quadros = 0
     with fonte, atuador:
         cronometro = Cronometro()  # depois de abrir, para não contar a criação da janela
@@ -121,7 +132,7 @@ def rodar(fonte: Fonte, atuador: Atuador, geral: ConfigGeral, max_quadros: int =
                     break
                 t1 = time.perf_counter()
                 estado = para_referencia_do_time(estado, geral.atacando_para_direita)
-                comandos = decidir(estado, geral)
+                comandos = decidir(estado, geral, estrategia)
                 t2 = time.perf_counter()
                 atuador.enviar(comandos)
                 t3 = time.perf_counter()
@@ -181,7 +192,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     fonte, atuador = criar_fonte_e_atuador(args, geral, robos)
     try:
-        quadros = rodar(fonte, atuador, geral, args.quadros)
+        quadros = rodar(fonte, atuador, geral, args.quadros, robos)
     except (ErroCalibracao, ErroCamera) as e:
         print(f"Erro: {e}", file=sys.stderr)
         return 2
