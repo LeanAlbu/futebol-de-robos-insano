@@ -456,10 +456,10 @@ Respostas recebidas em 28/11/2026. `[x]` = respondido. `[ ]` = em aberto, com o 
 - [x] Robôs na apresentação: **2 contra 2**, cada time com 1 goleiro e 1 jogador de linha (sem zagueiro). O goleiro anda de lado na frente do gol seguindo a bola; o atacante conduz a bola até o gol adversário
 - [x] Prazo de entrega: **29/11/2026** (um dia depois das respostas)
 - [x] Distância entre as rodas: **7 cm** (falta confirmar como foi medida, ver abaixo)
+- [x] *[Fase 4]* Pinos do ESP32-C3 no TB6612FNG: PWMA = GPIO0, AIN1 = GPIO1, AIN2 = GPIO3, PWMB = GPIO4, BIN1 = GPIO5, BIN2 = GPIO6. VCC e STBY no 3V3. **Pinagem confirmada pelo operador em 02/12/2026.**
 
 **Respondido em parte**
 - [ ] *[Fase 2]* Câmera: **Intelbras WCI 1080p**. Pela ficha da Intelbras, 1080p a 60 fps; a variante "WCI 1080p Lite" é 30 fps. Lojas informam ângulo de 70,6° (não está na ficha oficial). Falta: confirmar que não é a Lite, medir o fps real em MJPG no notebook (1280 × 720 e 1920 × 1080), altura de montagem e se o campo inteiro (≈ 180 × 135 com paredes) cabe na imagem. Em 28/11/2026 a Intelbras **não estava conectada**: `ferramentas/sondar_camera.py` achou o índice 0 = "Integrated Camera" (YUY2, ~9 fps naquela luz) e o índice 1 = "OBS Virtual Camera" (NV12, câmera virtual). Ligada a Intelbras, o índice dela provavelmente muda: rodar o sondar de novo
-- [ ] *[Fase 4]* Pinos do ESP32-C3 no TB6612: a equipe indicou `docs/projeto_construcao_vss.pdf`, mas o PDF só diz "3 pinos (GPIO)" por motor, **sem os números**. O que o PDF diz: VCC e STBY do TB6612 vão no 3V3 (STBY não usa GPIO); motor A = esquerdo, motor B = direito. Faltam os GPIOs de PWMA, AIN1, AIN2, PWMB, BIN1, BIN2
 - [ ] *[Fase 5]* Rodas (o simulador usa 3,4 cm e 7 cm por enquanto): a equipe disse "um pouco menos de 4 cm" de diâmetro; o PDF diz roda Ø 34 mm com o-ring de 2 mm. Medir com paquímetro o diâmetro externo com o pneu. Confirmar se os 7 cm entre rodas são de centro a centro da banda de rodagem (é o `L` da cinemática)
 - [ ] *[agora]* Prazo e avaliação: o que exatamente é apresentado e avaliado em 29/11 (jogo autônomo no campo real, demonstração da visão, relatório)? Peso da parte de visão?
 

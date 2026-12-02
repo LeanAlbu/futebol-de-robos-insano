@@ -18,7 +18,7 @@ camera:                        # confira com: python -m ferramentas.sondar_camer
   altura: 720
   fps: 60
   exposicao: null              # TODO null = automática. DirectShow: log2 dos segundos (-6 = 1/64 s); tecla c na calibração
-  altura_montagem_cm: null     # TODO medir (regra: no mínimo 200); usada na correção de paralaxe
+  altura_montagem_cm: 200.0    # 2 m, medido pelo operador em 02/12/2026; usada na correção de paralaxe
 
 simulador:                     # estimativas para o simulador, não medidas do robô real
   escala_px_por_cm: 5.0        # tamanho da janela
