@@ -13,7 +13,7 @@ Este arquivo é a fonte de contexto do projeto. Leia inteiro antes de qualquer t
 ### Resumo
 - **Mecânica:** chassi impresso em 3D (revisão 2, 72 × 72 × 58 mm), rodas impressas com o-ring como pneu e chave liga/desliga montadas. Tampa e eletrônica ainda em montagem. **Os robôs ainda não andam**
 - **Eletrônica:** peças definidas (seção 2), montagem em andamento. **Firmware: nada** (falta a pinagem, seção 12)
-- **Software:** Fases 0 e 1 concluídas; código das Fases 2 e 3 e estratégia inicial da Fase 6 têm testes automatizados. A visão (Fases 2 e 3) foi testada só com imagens e vídeos sintéticos: **ainda não rodou com a câmera Intelbras no campo real**. A estratégia foi validada no simulador, sem validação com robôs físicos. Firmware e comunicação com os robôs ainda não existem. No Linux, 412 testes `pytest` passam
+- **Software:** Fases 0 e 1 concluídas; código das Fases 2 e 3 e estratégia inicial da Fase 6 têm testes automatizados. A visão (Fases 2 e 3) foi testada só com imagens e vídeos sintéticos: **ainda não rodou com a câmera Intelbras no campo real**. A estratégia foi validada no simulador, sem validação com robôs físicos. Firmware e comunicação com os robôs ainda não existem. 438 testes `pytest` passam (Windows, 03/12/2026)
 - **Apresentação:** 29/11/2026, 2 × 2 (goleiro + 1 jogador de linha por time). Até lá não dá para ter o jogo autônomo completo no campo real: faltam firmware, etiquetas e o aceite da visão. Veja "Próximos passos"
 
 ### Como começar (Windows, PowerShell)
@@ -34,7 +34,7 @@ Os testes não precisam de câmera nem de robô: usam imagens e vídeos sintéti
 | 3. Robôs na visão | **Código pronto, falta etiqueta e aceite** | `vss/visao/detector_robos.py` (pose, ID, adversários, faixas emendadas), rastreamento, filtro de bola falsa no chassi laranja, `medir_robos` | Escolher as cores, escrever no `robos.yaml`, imprimir, calibrar, rodar `medir_robos` |
 | 4. Firmware e rádio | Não iniciada | Nada | Pinos do ESP32 (seção 12), `firmware/robo`, `firmware/base`, `AtuadorSerial`, `ferramentas/teste_motores.py` |
 | 5. Malha fechada real | Não iniciada | Controle e ferramenta de clique prontos para o simulador | Depende de 2, 3 e 4. Medir `velocidade_max_roda_cm_s`, zona morta e sentido dos motores |
-| 6. Goleiro + atacante | **Estratégia implementada e aceita no simulador; campo real pendente** | Goleiro acompanha y previsto, intercepta chute reto e retira bola parada da própria área; atacante aborda por trás e conduz ao gol; estados JOGANDO/PARADO no simulador | Ajustar e validar com robôs reais quando as Fases 4 e 5 permitirem |
+| 6. Goleiro + atacante | **Estratégia implementada e aceita no simulador; campo real pendente** | Goleiro acompanha y previsto, intercepta chute reto e busca a bola parada na própria área; atacante contorna a bola, conduz ao gol, joga nas paredes e cantos; trava do atacante corrigida em 03/12/2026; estados JOGANDO/PARADO no simulador | Ajustar e validar com robôs reais quando as Fases 4 e 5 permitirem |
 | 7. Papéis e bolas paradas | Não iniciada | Tipos `FaseJogo` e `BolaParada` em `modelos.py`; J/P apenas no simulador | `vss/jogo.py` (máquina completa), posicionamentos, restrições de área |
 | 8. Métricas | Não iniciada | `medir_bola` e `medir_robos` já salvam CSV em `medicoes/` | `ferramentas/metricas.py` a partir de vídeo gravado |
 
@@ -162,7 +162,8 @@ projeto/
 │   │   ├── cinematica.py    # (v, w) <-> (vE, vD), saturação
 │   │   └── ir_para_pose.py  # controlador de posição e ângulo
 │   ├── estrategia/
-│   │   ├── dupla.py         # coordenação de papéis fixos (Fase 6)
+│   │   ├── dupla.py         # papéis fixos e de quem é a bola (Fase 6)
+│   │   ├── conducao.py      # direção do empurrão, contorno, giro no canto, destravar (Fase 6)
 │   │   ├── goleiro.py       # defesa e retirada da bola da área (Fase 6)
 │   │   ├── atacante.py      # posicionamento e condução (Fase 6)
 │   │   ├── papeis.py        # atribuição dinâmica (a fazer, Fase 7)
@@ -187,7 +188,7 @@ projeto/
 │   └── metricas.py          # fps, latência, erro de posição, taxa de detecção (a fazer, Fase 8)
 ├── medicoes/                # CSVs de medir_bola e medir_robos (criada na primeira medição)
 ├── gravacoes/               # vídeos de gravar_video (fora do git)
-└── tests/                   # pytest (412 testes)
+└── tests/                   # pytest (438 testes)
 ```
 
 **Princípio central:** a estratégia recebe um `EstadoMundo` em cm e devolve comandos de roda. Ela não sabe se o estado veio da câmera, de um vídeo ou do simulador, nem se o comando vai para o rádio ou para o pygame. O mesmo código roda nos três modos.
@@ -374,10 +375,18 @@ w = Kw * erro_ang
 Estados: `PARADO`, `POSICIONANDO(tipo)`, `JOGANDO`. Tipos de bola parada: início/reinício (ataque ou defesa), tiro livre, pênalti (cobrando ou defendendo), tiro de meta, bola livre. A máquina completa continua na Fase 7. Para testar a estratégia, o simulador aceita `j` para `JOGANDO` e `p` para `PARADO`; são trocas de estado, nunca comandos de movimento. Em `POSICIONANDO` e `PARADO`, todos os comandos são zero.
 
 ### 8.2 Papéis
-- **Goleiro:** fica numa linha à frente do gol, acompanha o y previsto da bola, limitado à largura do gol; se a bola estiver parada e sem disputa sob sua posse na área, inicia a retirada após 8 s para ter margem antes do limite de 10 s
+- **Goleiro:** fica numa linha à frente do gol, acompanha o y previsto da bola, limitado à largura do gol; com a bola parada na própria área (mesmo longe dele), inicia a retirada após 1 s, ou 3 s se houver adversário disputando (limite da regra: 10 s)
 - **Atacante:** dois estados. *Posicionar*: ir até `P = bola - k * unitario(gol_adversario - bola)`, atrás da bola. *Atacar*: quando perto de P e alinhado, avançar pela bola em direção ao gol. Nunca empurrar a bola estando entre ela e o gol adversário (evita gol contra)
 - **Zagueiro:** fica entre a bola e o próprio gol, fora da área
 - Atribuição dinâmica por distância/posição, com histerese para não trocar papel a cada frame
+
+**Como ficou implementado (03/12/2026, `vss/estrategia/conducao.py`, usado por atacante e goleiro):**
+- *Trava da primeira versão:* o ponto de desvio ficava na frente da bola; o robô chegava nele e mandava zero para sempre (40 de 40 partidas simuladas). Regra para não repetir: **nenhum alvo pode ser um ponto onde o robô "chega" sem mudar de fase** (o `IrParaPose` para a até 3 cm do alvo)
+- *Contorno:* o alvo anda 60° adiante num círculo de 10 cm em volta da bola até o ponto de trás, pelo lado que não tem parede
+- *Direção do empurrão:* a melhor entre 37 candidatas em que o robô cabe atrás da bola; bola na parede é levada ao longo dela. Direções que levam à boca do próprio gol, direto ou pela parede de fundo, são proibidas
+- *Cantos:* sem bom empurrão, encosta na bola e gira. *Destravar:* robô parado 1 s recua; bola parada 2,5 s perto dele, gira
+- *De quem é a bola (`dupla.py`):* do goleiro na própria área, e em volta dela quando o atacante só empurraria bem entrando na área. O goleiro só larga depois de a bola andar 8 cm (o ruído fazia os dois desistirem em turnos)
+- *Limites:* os adversários do simulador não atacam; robôs não desviam uns dos outros; manobras de giro e ré não foram testadas em robô real. Os cantos do ataque ainda são lentos (bola parada por até ~14 s em 40 partidas, medido antes do último ajuste)
 
 ### 8.3 Restrições
 - Só o goleiro entra na própria área

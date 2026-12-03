@@ -28,7 +28,7 @@ def test_robos_do_repositorio_batem_com_o_hardware():
 def test_padrao_vale_para_todos_e_nulls_sao_aceitos():
     robos = carregar_robos(PASTA_CONFIG / "robos.yaml")
     for r in robos.values():
-        assert r.distancia_rodas_cm == 7.0
+        assert r.distancia_rodas_cm == 6.4  # medido em 02/12/2026
         assert r.etiqueta == (None, None)  # TODO das cores de ID
     assert robos[1].zona_morta is None
 

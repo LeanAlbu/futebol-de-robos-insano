@@ -201,3 +201,51 @@ def na_area(p: Ponto, propria: bool = True, campo: Campo = CAMPO) -> bool:
     raio = campo.raio_arco
     centro_x = linha_area + campo.arco_flecha - raio
     return x > linha_area and (x - centro_x) ** 2 + y**2 <= raio**2
+
+
+def _limitar(p: Ponto, meio: float, campo: Campo) -> Ponto:
+    """Ponto mais próximo onde o centro de um corpo de meia-largura ``meio`` cabe."""
+    x, y = p
+    if abs(y) <= campo.gol_largura / 2 - meio:  # na faixa da boca do gol dá para entrar no gol
+        limite_x = campo.meio_x + campo.gol_profundidade - meio
+    else:
+        limite_x = campo.meio_x - meio
+    limite_y = campo.meio_y - meio
+    return max(-limite_x, min(limite_x, x)), max(-limite_y, min(limite_y, y))
+
+
+def limitar_bola(p: Ponto, campo: Campo = CAMPO) -> Ponto:
+    """Onde o centro da bola fica se for empurrado até ``p``: escorrega nas paredes e nos
+    triângulos dos cantos."""
+    raio = campo.bola_diametro / 2
+    x, y = _limitar(p, raio, campo)
+    # hipotenusa do canto: |x| + |y| = meio_x + meio_y - triângulo, recuada do raio da bola
+    excesso = abs(x) + abs(y) - (campo.meio_x + campo.meio_y - campo.triangulo_canto - raio * math.sqrt(2))
+    if excesso > 0 and abs(y) > campo.gol_largura / 2:
+        x -= math.copysign(excesso / 2, x)
+        y -= math.copysign(excesso / 2, y)
+    return x, y
+
+
+def limitar_robo(p: Ponto, folga_cm: float = 0.5, campo: Campo = CAMPO) -> Ponto:
+    """Ponto mais próximo onde o robô cabe, alinhado com as paredes."""
+    meio = campo.robo_lado / 2 + folga_cm
+    x, y = _limitar(p, meio, campo)
+    excesso = abs(x) + abs(y) - (campo.meio_x + campo.meio_y - campo.triangulo_canto - 2 * meio)
+    if excesso > 0 and abs(y) > campo.gol_largura / 2:
+        x -= math.copysign(excesso / 2, x)
+        y -= math.copysign(excesso / 2, y)
+    return x, y
+
+
+def robo_cabe(p: Ponto, folga_cm: float = 0.5, campo: Campo = CAMPO) -> bool:
+    """O centro do robô pode estar em ``p`` sem entrar na parede?"""
+    return distancia(p, limitar_robo(p, folga_cm, campo)) < 1e-6
+
+
+def distancia_ao_segmento(p: Ponto, a: Ponto, b: Ponto) -> float:
+    """Distância de ``p`` ao segmento ``a``-``b``."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    n2 = dx * dx + dy * dy
+    t = 0.0 if n2 == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / n2))
+    return distancia(p, (a[0] + t * dx, a[1] + t * dy))
