@@ -31,7 +31,7 @@ import numpy as np
 from vss.configuracao import ConfigGeral, ConfigRobo, ErroConfiguracao, carregar_geral, carregar_robos
 from vss.geometria import Ponto
 from vss.visao.calibracao import PONTOS_REFERENCIA, Calibracao, ErroCalibracao, FaixaHSV
-from vss.visao.captura import Captura, ErroCamera, abrir_camera
+from vss.visao.captura import Captura, ErroCamera, abrir_camera, abrir_camera_meet
 from vss.visao.detector import DetectorBola
 from vss.visao.detector_robos import DetectorRobos
 from vss.visao.overlay import AMARELO, CIANO, VERDE, VERMELHO, desenhar_campo, desenhar_robo, escrever
@@ -63,9 +63,10 @@ TECLA_ESC = 27
 class FonteQuadros:
     """Quadros ao vivo da câmera ou de um vídeo em laço."""
 
-    def __init__(self, geral: ConfigGeral, video: Path | None) -> None:
+    def __init__(self, geral: ConfigGeral, video: Path | None, meet: bool = False) -> None:
         self.geral = geral
         self.video = video
+        self.meet = meet
         self._captura: Captura | None = None
         self._cap: cv2.VideoCapture | None = None
         self._n = 0
@@ -73,7 +74,7 @@ class FonteQuadros:
 
     def abrir(self) -> None:
         if self.video is None:
-            self._cap = abrir_camera(self.geral.camera)
+            self._cap = abrir_camera_meet(self.geral.meet) if self.meet else abrir_camera(self.geral.camera)
             self._captura = Captura(self._cap).iniciar()
             return
         self._cap = cv2.VideoCapture(str(self.video))
@@ -98,14 +99,14 @@ class FonteQuadros:
         return quadro
 
     def abrir_ajustes(self) -> None:
-        if self._captura is None:
-            print("Ajustes da câmera só existem com a câmera ao vivo.")
+        if self._captura is None or self.meet:
+            print("Ajustes de exposição só existem com a câmera USB direta.")
             return
         if not self._cap.set(cv2.CAP_PROP_SETTINGS, 1):
             print("Este backend não abre a janela de ajustes (use backend: dshow).")
 
     def exposicao(self) -> float | None:
-        return self._cap.get(cv2.CAP_PROP_EXPOSURE) if self._captura is not None else None
+        return self._cap.get(cv2.CAP_PROP_EXPOSURE) if self._captura is not None and not self.meet else None
 
     def fechar(self) -> None:
         if self._captura is not None:
@@ -358,13 +359,16 @@ class Calibrador:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Calibração do campo e das cores.")
     p.add_argument("--config", type=Path, default=Path(__file__).resolve().parents[2] / "config")
-    p.add_argument("--video", type=Path, help="calibrar sobre um vídeo gravado em vez da câmera")
+    entrada = p.add_mutually_exclusive_group()
+    entrada.add_argument("--video", type=Path, help="calibrar sobre um vídeo gravado em vez da câmera")
+    entrada.add_argument("--meet", action="store_true", help="calibrar sobre a OBS Virtual Camera")
     p.add_argument("--so-cores", action="store_true", help="mantém os pontos salvos, só ajusta as cores")
     p.add_argument("--cores", default="", help="cores extras separadas por vírgula, ex.: verde,rosa")
     args = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
     geral = carregar_geral(args.config / "geral.yaml")
+    caminho_calibracao = geral.caminho_calibracao_meet if args.meet else geral.caminho_calibracao
     try:
         robos = carregar_robos(args.config / "robos.yaml")
     except ErroConfiguracao as e:
@@ -377,14 +381,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Erro em robos.yaml: {e}")
         return 2
     extras = cores_id + [c.strip() for c in args.cores.split(",")]
-    if geral.caminho_calibracao.exists():
-        extras += list(Calibracao.carregar(geral.caminho_calibracao).faixas)
+    if caminho_calibracao.exists():
+        extras += list(Calibracao.carregar(caminho_calibracao).faixas)
     for c in extras:
         if c and c not in cores:
             cores.append(c)
-    fonte = FonteQuadros(geral, args.video)
+    fonte = FonteQuadros(geral, args.video, args.meet)
     try:
-        calibrador = Calibrador(fonte, geral.caminho_calibracao, args.so_cores, cores, robos, geral.cor.value)
+        calibrador = Calibrador(fonte, caminho_calibracao, args.so_cores, cores, robos, geral.cor.value)
         fonte.abrir()
         calibrador.rodar()
     except (ErroCamera, ErroCalibracao) as e:

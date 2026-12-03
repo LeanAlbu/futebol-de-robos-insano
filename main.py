@@ -1,6 +1,6 @@
 """Ponto de entrada do time autônomo.
 
-    python main.py --fonte sim|camera|video --atuador sim|serial|nenhum
+    python main.py --fonte sim|camera|video|meet --atuador sim|serial|nenhum
 
 Loop: fonte (estado em cm) -> referência do time -> decisão -> atuador.
 Regra da competição: nada de controle manual de robô aqui. O operador só
@@ -26,11 +26,8 @@ from vss.visao.captura import ErroCamera
 
 log = logging.getLogger("vss")
 
-FONTES = ("sim", "camera", "video")
+FONTES = ("sim", "camera", "video", "meet")
 ATUADORES = ("sim", "serial", "nenhum")
-NAO_IMPLEMENTADO = {
-    ("atuador", "serial"): "Fase 4",
-}
 INTERVALO_LOG_S = 2.0
 
 
@@ -55,16 +52,11 @@ def criar_parser() -> argparse.ArgumentParser:
 
 
 def validar(args: argparse.Namespace) -> str | None:
-    """Mensagem de erro para combinações que ainda não funcionam, ou ``None``."""
-    for tipo, valor in (("fonte", args.fonte), ("atuador", args.atuador)):
-        fase = NAO_IMPLEMENTADO.get((tipo, valor))
-        if fase:
-            return (
-                f"{tipo.capitalize()} '{valor}' ainda não implementado ({fase}). "
-                "Por enquanto use --fonte sim --atuador sim."
-            )
+    """Mensagem de erro para combinações inválidas, ou ``None``."""
     if args.atuador == "sim" and args.fonte != "sim":
-        return "O atuador 'sim' só funciona com a fonte 'sim'. Com câmera ou vídeo use --atuador nenhum."
+        return "O atuador 'sim' só funciona com a fonte 'sim'."
+    if args.atuador == "serial" and args.fonte not in ("camera", "meet"):
+        return "O atuador 'serial' precisa de uma fonte ao vivo: --fonte camera ou meet."
     if args.fonte == "video" and args.video is None:
         return "A fonte 'video' precisa do arquivo: --video caminho/do/video.avi"
     if args.video is not None and args.fonte != "video":
@@ -161,10 +153,29 @@ def criar_fonte_e_atuador(
         sessao = SessaoSimulador(geral, robos, fps=geral.fps_alvo)
         atuador = AtuadorSimulador(sessao) if args.atuador == "sim" else AtuadorNenhum()
         return FonteSimulador(sessao), atuador
-    if args.fonte == "camera":
+    if args.fonte in ("camera", "meet"):
         from vss.fontes.camera import FonteCamera
 
-        return FonteCamera(geral, robos), AtuadorNenhum()
+        meet = args.fonte == "meet"
+        serial = args.atuador == "serial"
+        atuador: Atuador = AtuadorNenhum()
+        if serial:
+            from vss.atuadores.serial_base import AtuadorSerial
+
+            if not geral.serial.porta:
+                raise ErroConfiguracao("defina serial.porta em geral.yaml com a porta USB da base.")
+            if not geral.visao.mostrar_overlay:
+                raise ErroConfiguracao("ative visao.mostrar_overlay para iniciar e parar o jogo pela janela.")
+            if not geral.papeis or any(
+                not 1 <= i <= 255 or papel not in ("goleiro", "atacante")
+                for i, papel in geral.papeis.items()
+            ):
+                raise ErroConfiguracao("configure os IDs de 1 a 255 e os papéis goleiro/atacante em time.papeis.")
+            sem_etiqueta = [i for i in geral.papeis if not all(robos[i].etiqueta)]
+            if sem_etiqueta:
+                raise ErroConfiguracao(f"preencha as duas cores da etiqueta dos robôs {sem_etiqueta} em robos.yaml.")
+            atuador = AtuadorSerial(geral.serial.porta, geral.serial.baud)
+        return FonteCamera(geral, robos, meet=meet, jogo_ao_vivo=meet or serial), atuador
     from vss.fontes.video import FonteVideo
 
     return FonteVideo(geral, args.video, tempo_real=not args.rapido, robos=robos), AtuadorNenhum()
@@ -190,10 +201,10 @@ def main(argv: list[str] | None = None) -> int:
         "direita" if geral.atacando_para_direita else "esquerda",
         geral.papeis,
     )
-    fonte, atuador = criar_fonte_e_atuador(args, geral, robos)
     try:
+        fonte, atuador = criar_fonte_e_atuador(args, geral, robos)
         quadros = rodar(fonte, atuador, geral, args.quadros, robos)
-    except (ErroCalibracao, ErroCamera) as e:
+    except (ErroCalibracao, ErroCamera, ErroConfiguracao, OSError) as e:
         print(f"Erro: {e}", file=sys.stderr)
         return 2
     log.info("encerrado depois de %d quadros", quadros)

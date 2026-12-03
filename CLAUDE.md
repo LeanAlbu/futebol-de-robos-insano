@@ -12,8 +12,8 @@ Este arquivo é a fonte de contexto do projeto. Leia inteiro antes de qualquer t
 
 ### Resumo
 - **Mecânica:** chassi impresso em 3D (revisão 2, 72 × 72 × 58 mm), rodas impressas com o-ring como pneu e chave liga/desliga montadas. Tampa e eletrônica ainda em montagem. **Os robôs ainda não andam**
-- **Eletrônica:** peças definidas (seção 2), montagem em andamento. **Firmware: nada** (falta a pinagem, seção 12)
-- **Software:** Fases 0 e 1 concluídas; código das Fases 2 e 3 e estratégia inicial da Fase 6 têm testes automatizados. A visão (Fases 2 e 3) foi testada só com imagens e vídeos sintéticos: **ainda não rodou com a câmera Intelbras no campo real**. A estratégia foi validada no simulador, sem validação com robôs físicos. Firmware e comunicação com os robôs ainda não existem. 438 testes `pytest` passam (Windows, 03/12/2026)
+- **Eletrônica:** peças e pinagem definidas (seções 2 e 12). Sketches para base e robô prontos para configurar e testar na bancada.
+- **Software:** Fases 0 e 1 concluídas. A estratégia da Fase 6 agora pode receber o vídeo do Meet pela câmera virtual do OBS e mandar comandos pela USB à base. Falta validar a calibração, a latência e o controle no campo com a chamada real.
 - **Apresentação:** 29/11/2026, 2 × 2 (goleiro + 1 jogador de linha por time). Até lá não dá para ter o jogo autônomo completo no campo real: faltam firmware, etiquetas e o aceite da visão. Veja "Próximos passos"
 
 ### Como começar (Windows, PowerShell)
@@ -32,15 +32,15 @@ Os testes não precisam de câmera nem de robô: usam imagens e vídeos sintéti
 | 1. Simulador + controle | **Concluída** (aceite no simulador) | `simulador/fisica.py`, `desenho.py`, `sessao.py`; `vss/controle/cinematica.py`, `ir_para_pose.py`; `ferramentas/teste_controle.py` | Ganhos e velocidade da roda são estimativas: reajustar na Fase 5 |
 | 2. Visão da bola | **Código pronto, falta o aceite no campo** | Captura em thread, calibração (homografia + HSV), detector, Kalman, overlay, `FonteCamera`, `FonteVideo`; ferramentas `sondar_camera`, `gravar_video`, `medir_bola` | Ligar a Intelbras, calibrar no campo, rodar `medir_bola` (erro < 1,5 cm, ≥ 60 fps) |
 | 3. Robôs na visão | **Código pronto, falta etiqueta e aceite** | `vss/visao/detector_robos.py` (pose, ID, adversários, faixas emendadas), rastreamento, filtro de bola falsa no chassi laranja, `medir_robos` | Escolher as cores, escrever no `robos.yaml`, imprimir, calibrar, rodar `medir_robos` |
-| 4. Firmware e rádio | Não iniciada | Nada | Pinos do ESP32 (seção 12), `firmware/robo`, `firmware/base`, `AtuadorSerial`, `ferramentas/teste_motores.py` |
+| 4. Firmware e rádio | Implementada, aguardando bancada | `firmware/robo`, `firmware/base`, `AtuadorSerial`, `ferramentas/teste_motores.py` | Gravar os ESP32 e medir o tempo de parada após perda do sinal |
 | 5. Malha fechada real | Não iniciada | Controle e ferramenta de clique prontos para o simulador | Depende de 2, 3 e 4. Medir `velocidade_max_roda_cm_s`, zona morta e sentido dos motores |
 | 6. Goleiro + atacante | **Estratégia implementada e aceita no simulador; campo real pendente** | Goleiro acompanha y previsto, intercepta chute reto e busca a bola parada na própria área; atacante contorna a bola, conduz ao gol, joga nas paredes e cantos; trava do atacante corrigida em 03/12/2026; estados JOGANDO/PARADO no simulador | Ajustar e validar com robôs reais quando as Fases 4 e 5 permitirem |
-| 7. Papéis e bolas paradas | Não iniciada | Tipos `FaseJogo` e `BolaParada` em `modelos.py`; J/P apenas no simulador | `vss/jogo.py` (máquina completa), posicionamentos, restrições de área |
+| 7. Papéis e bolas paradas | Não iniciada | Tipos `FaseJogo` e `BolaParada` em `modelos.py`; J/P no simulador e na fonte ao vivo em modo de jogo | `vss/jogo.py` (máquina completa), posicionamentos, restrições de área |
 | 8. Métricas | Não iniciada | `medir_bola` e `medir_robos` já salvam CSV em `medicoes/` | `ferramentas/metricas.py` a partir de vídeo gravado |
 
 ### Próximos passos sugeridos
 1. **Aceite da visão no campo** (Fases 2 e 3) assim que a câmera estiver montada, na ordem do README, seção "Visão no campo"
-2. **Firmware** (Fase 4) assim que a pinagem estiver definida
+2. **Bancada** (Fase 4) seguindo a configuração dos ESP32 e o teste de motores do README
 3. **Fase 5 e estratégia no campo** com o primeiro robô montado: `ferramentas/teste_controle.py` hoje só funciona no simulador e precisa ganhar o modo câmera + serial
 
 ### Números já medidos (para o relatório)
@@ -341,7 +341,9 @@ w = Kw * erro_ang
 
 ## 7. Comunicação e firmware
 
-**Nada implementado ainda (Fase 4).** Falta a pinagem (seção 12).
+A base e o robô usam os sketches de `firmware/` e o notebook usa `AtuadorSerial`.
+O robô confere o MAC da base antes de aceitar um comando. O README tem a ordem
+de gravação e o teste de bancada.
 
 ### 7.1 Protocolo PC → base (USB serial, 115200 baud)
 ```
@@ -358,7 +360,7 @@ w = Kw * erro_ang
 - Recebe o broadcast e aplica só a entrada do seu ID (constante no topo do firmware)
 - Converte % em PWM respeitando o limite do motor (80% ou 50%, configurável)
 - **Timeout de 100 ms sem comando → para os motores**
-- Constantes de pinos no topo do arquivo. **Pinos: a confirmar com a equipe. Não inventar; deixar como TODO e perguntar**
+- Constantes dos pinos confirmados no topo de `firmware/robo/robo.ino`
 - Usar o core Arduino-ESP32 3.x e conferir a API atual do ESP-NOW (a assinatura dos callbacks mudou entre versões)
 
 ### 7.4 Ferramentas de bancada
@@ -428,10 +430,10 @@ Cada fase termina com um comando para rodar e um critério verificável.
 | 1 | Simulador adaptado (seção 9) + `cinematica.py` + `ir_para_pose.py` | Clicar na tela do simulador e o robô ir até o ponto sem oscilar | Concluída no simulador (`tests/test_ir_para_pose.py`, `ferramentas/teste_controle.py`) |
 | 2 | Captura + calibração + bola | Posição da bola em cm na tela, erro < 1,5 cm em pontos medidos, ≥ 60 fps de processamento | Código pronto; falta o aceite com a câmera no campo |
 | 3 | Robôs: pose + ID + rastreamento | IDs estáveis, erro de ângulo < 5°, robôs na borda sem gerar bola falsa | Código pronto; faltam as cores das etiquetas e o aceite no campo |
-| 4 | Firmware robô + base + protocolo + `teste_motores.py` | Robô executa as sequências; para em ≤ 100 ms se a USB for desconectada | Não iniciada (falta a pinagem) |
+| 4 | Firmware robô + base + protocolo + `teste_motores.py` | Robô executa as sequências; para em ≤ 100 ms se a USB for desconectada | Código pronto, aguardando bancada |
 | 5 | Malha fechada real | Clicar no overlay e o robô real ir até o ponto | Não iniciada |
 | 6 | Atacante + goleiro no simulador, depois no campo | Atacante faz gol no simulador sem gol contra; goleiro defende chutes retos | Estratégia e aceite automatizado no simulador concluídos; campo real pendente |
-| 7 | 3 robôs, papéis dinâmicos, bolas paradas, restrições de área | Posicionamento automático de cada bola parada; regras da seção 8.3 respeitadas | Não iniciada; só J/P do simulador estão disponíveis para testar a Fase 6 |
+| 7 | 3 robôs, papéis dinâmicos, bolas paradas, restrições de área | Posicionamento automático de cada bola parada; regras da seção 8.3 respeitadas | Não iniciada; J/P disponíveis no simulador e na fonte ao vivo em modo de jogo |
 | 8 | Métricas e refino | `metricas.py` gera os números da seção 5.7 a partir de vídeo gravado | Não iniciada |
 
 Paralelismo possível na equipe: Fases 2–3 (visão) andam com a câmera mesmo sem robô pronto; Fase 4 anda com o robô na bancada; Fases 1 e 6 andam só no simulador.

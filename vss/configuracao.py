@@ -40,6 +40,13 @@ class ConfigSerial:
 
 
 @dataclass(frozen=True)
+class ConfigMeet:
+    indice: int | None = None
+    backend: str = "dshow"
+    calibracao: str = "calibracao-meet.json"
+
+
+@dataclass(frozen=True)
 class ConfigVisao:
     calibracao: str = "calibracao.json"  # relativo à pasta config/
     corrigir_paralaxe: bool = False
@@ -73,10 +80,15 @@ class ConfigGeral:
     visao: ConfigVisao = ConfigVisao()
     simulador: ConfigSimulador = ConfigSimulador()
     pasta: Path = Path("config")  # pasta de onde o arquivo foi lido
+    meet: ConfigMeet = ConfigMeet()
 
     @property
     def caminho_calibracao(self) -> Path:
         return self.pasta / self.visao.calibracao
+
+    @property
+    def caminho_calibracao_meet(self) -> Path:
+        return self.pasta / self.meet.calibracao
 
 
 @dataclass(frozen=True)
@@ -178,6 +190,7 @@ def carregar_geral(caminho: Path) -> ConfigGeral:
         visao=_montar(ConfigVisao, dados.get("visao") or {}, f"{origem} visao"),
         simulador=_montar_simulador(dados.get("simulador") or {}, f"{origem} simulador"),
         pasta=caminho.parent,
+        meet=_montar(ConfigMeet, dados.get("meet") or {}, f"{origem} meet"),
     )
 
 

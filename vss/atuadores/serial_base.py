@@ -65,7 +65,9 @@ class AtuadorSerial(Atuador):
         """Abre a porta serial explicitamente."""
         if self._conexao is not None and self._conexao.is_open:
             return
-        self._conexao = serial.Serial(self.porta, self.baud, timeout=self.timeout_s)
+        self._conexao = serial.Serial(
+            self.porta, self.baud, timeout=self.timeout_s, write_timeout=self.timeout_s,
+        )
 
     def enviar(self, comandos: list[ComandoRoda]) -> None:
         """Escreve um pacote; não tenta abrir uma porta implicitamente."""

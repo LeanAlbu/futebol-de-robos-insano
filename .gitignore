@@ -3,3 +3,4 @@ __pycache__/
 *.pyc
 .pytest_cache/
 gravacoes/
+/config/calibracao-meet.json

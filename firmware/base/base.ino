@@ -121,12 +121,14 @@ void setup() {
   Serial.begin(BAUD_SERIAL);
   delay(100);
 
+  WiFi.mode(WIFI_STA);
+  Serial.printf("MAC da base (STA): %s\n", WiFi.macAddress().c_str());
+
   if (CANAL_ESPNOW_TODO == 0) {
     Serial.println("ESP-NOW desativado: defina CANAL_ESPNOW_TODO apos confirmar o canal.");
     return;
   }
 
-  WiFi.mode(WIFI_STA);
   if (esp_wifi_set_channel(CANAL_ESPNOW_TODO, WIFI_SECOND_CHAN_NONE) != ESP_OK) {
     Serial.println("Falha ao configurar o canal ESP-NOW.");
     return;

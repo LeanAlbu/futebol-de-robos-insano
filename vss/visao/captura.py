@@ -13,7 +13,7 @@ import time
 import cv2
 import numpy as np
 
-from vss.configuracao import ConfigCamera
+from vss.configuracao import ConfigCamera, ConfigMeet
 
 log = logging.getLogger("vss.captura")
 
@@ -78,6 +78,23 @@ def abrir_camera(cfg: ConfigCamera) -> cv2.VideoCapture:
         # 0.25 é "manual" na convenção que o OpenCV usa para V4L2/DirectShow
         _ajustar(cap, "exposição automática", cv2.CAP_PROP_AUTO_EXPOSURE, 0.25)
         _ajustar(cap, "exposição", cv2.CAP_PROP_EXPOSURE, cfg.exposicao)
+    return cap
+
+
+def abrir_camera_meet(cfg: ConfigMeet) -> cv2.VideoCapture:
+    """Abre a câmera virtual com a resolução e o FPS escolhidos no OBS."""
+    if type(cfg.indice) is not int or cfg.indice < 0:
+        raise ErroCamera("defina meet.indice em geral.yaml com o índice da OBS Virtual Camera")
+    if cfg.backend not in BACKENDS:
+        raise ErroCamera(f"backend do Meet '{cfg.backend}' desconhecido, use {sorted(BACKENDS)}")
+    cap = cv2.VideoCapture(cfg.indice, BACKENDS[cfg.backend])
+    if not cap.isOpened():
+        cap.release()
+        raise ErroCamera(
+            f"não abriu a OBS Virtual Camera no índice {cfg.indice} ({cfg.backend}). "
+            "Inicie a câmera virtual no OBS e confira o índice."
+        )
+    cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
     return cap
 
 

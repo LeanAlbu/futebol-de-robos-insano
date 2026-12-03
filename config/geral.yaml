@@ -37,6 +37,11 @@ visao:
   corrigir_paralaxe: false     # ligar depois de medir o erro sem correção (CLAUDE.md 5.2)
   mostrar_overlay: true
 
-serial:                        # usado a partir da Fase 4
+meet:
+  indice: null                # índice da OBS Virtual Camera com a câmera virtual iniciada
+  backend: dshow              # Windows; use auto no Linux
+  calibracao: calibracao-meet.json
+
+serial:
   porta: null                  # TODO ex.: COM3
   baud: 115200

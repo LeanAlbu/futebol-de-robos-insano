@@ -15,8 +15,10 @@ PASTA_CONFIG = Path(__file__).resolve().parent.parent / "config"
 @pytest.mark.parametrize(
     ("argv", "trecho"),
     [
-        (["--fonte", "camera", "--atuador", "serial"], "Atuador 'serial' ainda não implementado (Fase 4)"),
-        (["--atuador", "serial"], "Atuador 'serial' ainda não implementado (Fase 4)"),
+        (["--fonte", "camera", "--atuador", "serial"], "defina serial.porta"),
+        (["--fonte", "meet", "--atuador", "serial"], "defina serial.porta"),
+        (["--atuador", "serial"], "precisa de uma fonte ao vivo"),
+        (["--fonte", "video", "--video", "x.avi", "--atuador", "serial"], "precisa de uma fonte ao vivo"),
         (["--fonte", "camera", "--atuador", "sim"], "só funciona com a fonte 'sim'"),
         (["--fonte", "video", "--atuador", "nenhum"], "precisa do arquivo: --video"),
         (["--video", "x.avi"], "--video só vale com --fonte video"),

@@ -50,6 +50,7 @@ def main() -> None:
     p.add_argument("--backend", choices=sorted(BACKENDS), default="dshow")
     p.add_argument("--max-indice", type=int, default=4)
     p.add_argument("--quadros", type=int, default=120)
+    p.add_argument("--meet", action="store_true", help="lista as entradas sem tentar forçar MJPG")
     args = p.parse_args()
     backend = BACKENDS[args.backend]
 
@@ -57,7 +58,15 @@ def main() -> None:
     for indice in range(args.max_indice + 1):
         cap = cv2.VideoCapture(indice, backend)
         aberta = cap.isOpened()
+        if args.meet and aberta:
+            ok, quadro = cap.read()
+            if ok:
+                altura, largura = quadro.shape[:2]
+                print(f"Índice {indice} ({args.backend}): {largura}x{altura}")
+                achou = True
         cap.release()
+        if args.meet:
+            continue
         if not aberta:
             continue
         achou = True
